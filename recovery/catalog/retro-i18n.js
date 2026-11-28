@@ -185,11 +185,12 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
   // Keep the two existing description locations synchronized with the approved language.
   // This changes text only: never touch images, price, design or model facts.
   if((editorial && editorial.published_at)||pilotDescriptions){
-    const approvedText=pilotDescriptions?.[l] || (editorial && editorial.published_at ? editorial['description_'+l] : null);
+    const approvedText=pilotDescriptions?.[l] || (editorial && editorial.published_at ? editorial['description_'+l] : null) || ({ru:'Описание уточняется',hy:'Նկարագրությունը ճշտվում է',en:'Description is being verified'})[l];
     if(typeof approvedText==='string' && approvedText.trim()){
       for(const selector of ['#app .rp-detail .rp-intro','#app .rp-detail #rp-history > p']){
         const node=document.querySelector(selector);
-        if(node && node.textContent!==approvedText)node.textContent=approvedText;
+        const value=selector.endsWith('.rp-intro')?({ru:'Историческая модель '+brand+' '+model+'.',hy:brand+' '+model+' պատմական մոդելը։',en:'Historical model '+brand+' '+model+'.'})[l]:approvedText;
+        if(node && node.textContent!==value)node.textContent=value;
       }
     }
   }
@@ -267,33 +268,38 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
        }
      } catch (_) { /* Retain published editorial if translation endpoint is unavailable. */ }
    }
-   // Isolated, explicitly reviewed pilot: Samsung SGH-P520 (model ID 202).
-   // Read only its three existing descriptions; never change other models or publish drafts.
-   const pilotModelIds={
-     'Samsung|SGH-P520':202,
-     'Samsung|SGH-E820':233,'Samsung|SGH-E650':243,
-     'Sony Ericsson|S710a':337,'Sony Ericsson|W518a':423,
-     'Motorola|L9':432,'Motorola|L7i':433,'Motorola|L6i':434,
-     'Motorola|K3 KRZR':436,'Motorola|EM325':438,'Motorola|E815':444
-   };
-   const pilotId=pilotModelIds[brand+'|'+model];
-   if(pilotId){
-     try{
-       const endpoint=new URL(api+'phone_model_translations');
-       endpoint.searchParams.set('select','phone_model_id,language_code,description');
-       endpoint.searchParams.set('phone_model_id','eq.'+pilotId);
-       endpoint.searchParams.set('language_code','in.(ru,hy,en)');
-       const response=await fetch(endpoint,{headers,cache:'no-store'});
-       if(response.ok){
-         const rows=await response.json();
-         const selected={};
-         for(const row of rows){
-           if(Number(row.phone_model_id)===pilotId && ['ru','hy','en'].includes(row.language_code) && typeof row.description==='string' && row.description.trim())selected[row.language_code]=row.description;
+   // Resolve exact published model identity before reading its translations.
+   try {
+     const bu=new URL(api+'brands');
+     bu.searchParams.set('select','id,name');
+     bu.searchParams.set('name','eq.'+brand);
+     bu.searchParams.set('is_published','eq.true');
+     const br=await fetch(bu,{headers,cache:'no-store'});
+     const bs=br.ok?await br.json():[];
+     if(bs.length===1){
+       const mu=new URL(api+'phone_models');
+       mu.searchParams.set('select','id,model_name');
+       mu.searchParams.set('brand_id','eq.'+bs[0].id);
+       mu.searchParams.set('model_name','eq.'+model);
+       mu.searchParams.set('is_published','eq.true');
+       const mr=await fetch(mu,{headers,cache:'no-store'});
+       const ms=mr.ok?await mr.json():[];
+       if(ms.length===1){
+         const endpoint=new URL(api+'phone_model_translations');
+         endpoint.searchParams.set('select','phone_model_id,language_code,description');
+         endpoint.searchParams.set('phone_model_id','eq.'+ms[0].id);
+         endpoint.searchParams.set('language_code','in.(ru,hy,en)');
+         const response=await fetch(endpoint,{headers,cache:'no-store'});
+         if(response.ok){
+           const selected={};
+           for(const row of await response.json()){
+             if(Number(row.phone_model_id)===Number(ms[0].id)&&['ru','hy','en'].includes(row.language_code)&&typeof row.description==='string'&&row.description.trim())selected[row.language_code]=row.description;
+           }
+           if(Object.keys(selected).length)pilotDescriptions=selected;
          }
-         if(['ru','hy','en'].every(lang=>selected[lang]))pilotDescriptions=selected;
        }
-     }catch(_){/* Leave original text if pilot translations are unavailable. */}
-   }
+     }
+   }catch(_){/* Preserve existing content on lookup failure. */}
    finished=true;paint();
  }catch(e){/* Leave original catalog unmodified if the enrichment source is unavailable. */}};
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',load,{once:true});else load();
