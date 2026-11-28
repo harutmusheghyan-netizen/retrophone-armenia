@@ -4,6 +4,8 @@ document.addEventListener('click',function(e){const b=e.target.closest&&e.target
 const ru="ru", codes=["ru","hy","en"];
 const dict={
 en:{
+"Корпус":"Body","Тип связи":"Network","Год анонса":"Announcement year","Модель":"Model","Карта памяти":"Memory card","Тип SIM":"SIM type","Габариты":"Dimensions","Операционная система":"Operating system","Телефонная книга":"Phonebook","Нет":"No","Проверяем фотографию этой модели":"Checking the photograph of this model","Фото временно недоступно":"Photo temporarily unavailable","Посмотреть фотографии в архиве Wikimedia Commons":"Browse photographs in Wikimedia Commons","Расширенная страница":"Extended page","Характеристики ↓":"Specifications ↓",
+
 "Нет подтверждённых данных":"No verified data","Исторический справочник RetroPhone Armenia. Модели в каталоге не означают наличие в продаже. Для каждой модели используются только проверенные фотографии.":"RetroPhone Armenia historical reference. Catalog listings do not indicate stock availability. Only verified photographs are used for each model.","Источники для этой модели ещё проверяются":"Sources for this model are still being checked","Сведения уточняются":"Details are being verified","Проверенные базовые сведения":"Verified basic information","Открыть проверенный источник":"Open verified source","Исторический справочник. Наличие в продаже, цена и состояние конкретного экземпляра не подтверждены. Год относится к указанной модели, не к похожим переизданиям.":"Historical reference. Stock availability, price and condition of an individual unit have not been verified. The year refers to the stated model, not similar reissues.","Только изображение соответствующей модели, неподтверждённые фото не подставляются. Посмотреть фотографии в архиве Wikimedia Commons":"Only images of the matching model are used; unverified photos are not substituted. Browse photographs in the Wikimedia Commons archive",
 "Главная":"Home","Каталог":"Catalog","Каталог моделей":"Model catalog","Каталог телефонов":"Phone catalog","Каталог ретро-телефонов":"Retro phone catalog","История":"History","История брендов":"Brand history","История производителей телефонов":"History of phone manufacturers","Каталог телефонов":"Phone catalog","Продажа":"For sale","О сайте":"About us",
 "Все модели по брендам — алфавитный справочник":"All models by brand — alphabetical directory","Компании и бренды":"Companies and brands","Как читать историю бренда":"How to read a brand history","Алфавитный справочник":"Alphabetical directory",
@@ -16,6 +18,8 @@ en:{
 "Галерея":"Gallery","Характеристики":"Specifications","Выберите язык":"Choose language","Оригинал на русском":"Original in Russian","Связаться":"Contact","Коллекция легендарных телефонов":"Collection of legendary phones"
 },
 hy:{
+"Корпус":"Կորպուս","Тип связи":"Կապի տեսակ","Год анонса":"Հայտարարման տարեթիվ","Модель":"Մոդել","Карта памяти":"Հիշողության քարտ","Тип SIM":"SIM-ի տեսակ","Габариты":"Չափսեր","Операционная система":"Օպերացիոն համակարգ","Телефонная книга":"Հեռախոսագիրք","Нет":"Չկա","Проверяем фотографию этой модели":"Ստուգվում է այս մոդելի լուսանկարը","Фото временно недоступно":"Լուսանկարը ժամանակավորապես անհասանելի է","Посмотреть фотографии в архиве Wikimedia Commons":"Դիտել լուսանկարները Wikimedia Commons արխիվում","Расширенная страница":"Ընդլայնված էջ","Характеристики ↓":"Բնութագրեր ↓",
+
 "Нет подтверждённых данных":"Հաստատված տվյալներ չկան","Исторический справочник RetroPhone Armenia. Модели в каталоге не означают наличие в продаже. Для каждой модели используются только проверенные фотографии.":"RetroPhone Armenia-ի պատմական տեղեկատու։ Կատալոգում առկա մոդելները պարտադիր չէ, որ վաճառքում լինեն։ Յուրաքանչյուր մոդելի համար օգտագործվում են միայն ստուգված լուսանկարներ։","Источники для этой модели ещё проверяются":"Այս մոդելի աղբյուրները դեռ ստուգվում են","Сведения уточняются":"Տվյալները ճշտվում են","Проверенные базовые сведения":"Հաստատված հիմնական տվյալներ","Открыть проверенный источник":"Բացել ստուգված աղբյուրը","Исторический справочник. Наличие в продаже, цена и состояние конкретного экземпляра не подтверждены. Год относится к указанной модели, не к похожим переизданиям.":"Պատմական տեղեկատու։ Կոնկրետ օրինակի վաճառքի առկայությունը, գինը և վիճակը հաստատված չեն։ Տարեթիվը վերաբերում է նշված մոդելին, ոչ թե նման վերաթողարկումներին։","Только изображение соответствующей модели, неподтверждённые фото не подставляются. Посмотреть фотографии в архиве Wikimedia Commons":"Օգտագործվում են միայն տվյալ մոդելի լուսանկարները․ չհաստատված նկարներ չեն տեղադրվում։ Դիտել լուսանկարները Wikimedia Commons արխիվում",
 "Главная":"Գլխավոր","Каталог":"Կատալոգ","Каталог моделей":"Մոդելների կատալոգ","Каталог телефонов":"Հեռախոսների կատալոգ","Каталог ретро-телефонов":"Ռետրո հեռախոսների կատալոգ","История":"Պատմություն","История брендов":"Ապրանքանիշերի պատմություն","История производителей телефонов":"Հեռախոս արտադրողների պատմություն","Продажа":"Վաճառք","О сайте":"Մեր մասին",
 "Все модели по брендам — алфавитный справочник":"Բոլոր մոդելները՝ ըստ ապրանքանիշերի, այբբենական ցանկով","Компании и бренды":"Ընկերություններ և ապրանքանիշեր","Как читать историю бренда":"Ինչպես ուսումնասիրել ապրանքանիշի պատմությունը","Алфавитный справочник":"Այբբենական տեղեկատու",
@@ -216,7 +220,7 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
   if(editorial){
    box.append(create('h2',w.heading));
    if(editorial.release_year)box.append(create('p',w.date+': '+editorial.release_year));
-   box.append(create('p',editorial['description_'+l]||editorial.description_ru||''));
+   box.append(create('p',editorial['description_'+l]||({ru:'Описание уточняется',hy:'Նկարագրությունը ճշտվում է',en:'Description is being verified'})[l]));
    const evidence=Array.isArray(editorial.verified_sources)?editorial.verified_sources:[];
    if(evidence.length){
      const details=create('details'),summary=create('summary',w.sources),ul=create('ul');
@@ -230,7 +234,7 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
   }
   if(!editorial&&archival){
    box.append(create('h2',w.archive));
-   box.append(create('p',archival['summary_'+l]||archival.summary_ru||''));
+   box.append(create('p',archival['summary_'+l]||({ru:'Описание уточняется',hy:'Նկարագրությունը ճշտվում է',en:'Description is being verified'})[l]));
    const url=safeURL(archival.source_url);
    if(url){const a=create('a',w.archiveSource);a.href=url;a.target='_blank';a.rel='noopener noreferrer';box.append(a)}
   }
