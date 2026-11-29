@@ -1,0 +1,15 @@
+{
+  "status": "draft_only",
+  "models": [
+    {
+      "id": 503,
+      "model": "Motorola V400",
+      "sources": [
+        "https://www.gsmarena.com/motorola_v525-573.php"
+      ],
+      "ru": "Motorola V400 — мобильный телефон GSM, близкий по характеристикам к V525, но без Bluetooth.",
+      "hy": "Motorola V400-ը GSM բջջային հեռախոս է, որը բնութագրերով մոտ է V525 մոդելին, սակայն չունի Bluetooth։",
+      "en": "The Motorola V400 is a GSM mobile phone similar to the V525, but without Bluetooth."
+    }
+  ]
+}
