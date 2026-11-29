@@ -1,0 +1,39 @@
+{
+  "status": "draft_only",
+  "production_write_authorized": false,
+  "backup_verified": false,
+  "models": [
+    {
+      "id": 758,
+      "model": "One Touch 302",
+      "source": "https://www.gsmarena.com/alcatel_ot_300-197.php",
+      "ru": "Мобильный телефон серии One Touch 300, представленной в 2000 году. Поддерживает GSM 900/1800, SMS и WAP. Оснащён монохромным экраном.",
+      "hy": "2000 թվականին ներկայացված One Touch 300 շարքի բջջային հեռախոս։ Աջակցում է GSM 900/1800, SMS և WAP տեխնոլոգիաներին։ Ունի միագույն էկրան։",
+      "en": "A mobile phone from the One Touch 300 series introduced in 2000, with GSM 900/1800, SMS, WAP and a monochrome display."
+    },
+    {
+      "id": 760,
+      "model": "One Touch 300",
+      "source": "https://www.gsmarena.com/alcatel_ot_300-197.php",
+      "ru": "Мобильный телефон 2000 года с монохромным экраном, поддержкой GSM 900/1800 и SMS. Камеры нет.",
+      "hy": "2000 թվականի բջջային հեռախոս՝ միագույն էկրանով, GSM 900/1800 և SMS աջակցությամբ։ Տեսախցիկ չունի։",
+      "en": "A mobile phone introduced in 2000 with a monochrome display, GSM 900/1800 and SMS support. It has no camera."
+    },
+    {
+      "id": 788,
+      "model": "Xenium 9@9c",
+      "source": "https://www.gsmarena.com/philips_650-803.php",
+      "ru": "Также известен как Philips 650. Представлен во втором квартале 2004 года. Имеет цветной экран 128 × 160 пикселей, дополнительный монохромный дисплей, 7 МБ памяти и аккумулятор 1100 мА·ч.",
+      "hy": "Հայտնի է նաև Philips 650 անվամբ։ Ներկայացվել է 2004 թվականի երկրորդ եռամսյակում։ Ունի 128 × 160 պիքսել լուծաչափով գունավոր էկրան, լրացուցիչ միագույն էկրան, 7 ՄԲ հիշողություն և 1100 մԱժ մարտկոց։",
+      "en": "Also known as Philips 650, it was announced in the second quarter of 2004. It features a 128 × 160 colour display, a secondary monochrome screen, 7 MB of storage and a 1100 mAh battery."
+    },
+    {
+      "id": 815,
+      "model": "T39m",
+      "source": "https://en.wikipedia.org/wiki/Ericsson_T39",
+      "ru": "Мобильный телефон Ericsson 2001 года с откидной крышкой клавиатуры и внешней антенной. Поддерживает трёхдиапазонный GSM, Bluetooth, GPRS и инфракрасную связь. Вес — 86 г.",
+      "hy": "Ericsson-ի 2001 թվականի բջջային հեռախոս՝ ստեղնաշարի բացվող կափարիչով և արտաքին ալեհավաքով։ Աջակցում է եռաշերտ GSM կապին, Bluetooth-ին, GPRS-ին և ինֆրակարմիր կապին։ Քաշը՝ 86 գ։",
+      "en": "An Ericsson mobile phone released in 2001 with a flip keypad cover and external antenna. It supports tri-band GSM, Bluetooth, GPRS and infrared connectivity. It weighs 86 g."
+    }
+  ]
+}
