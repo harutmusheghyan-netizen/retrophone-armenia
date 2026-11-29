@@ -1,0 +1,55 @@
+{
+  "status": "draft_only",
+  "models": [
+    {
+      "id": 448,
+      "model": "E550",
+      "source_urls": [
+        "https://en.wikipedia.org/wiki/Motorola_V500"
+      ],
+      "descriptions": {
+        "ru": "Motorola E550 — раскладной GSM-телефон, операторская версия V535 для T-Mobile. Поддерживает запись и воспроизведение видео.",
+        "hy": "Motorola E550-ը ծալվող GSM հեռախոս է՝ V535 մոդելի T-Mobile օպերատորային տարբերակը։ Աջակցում է տեսանյութերի ձայնագրմանն ու նվագարկմանը։",
+        "en": "Motorola E550 is a GSM flip phone, the T-Mobile variant of the V535, with video recording and playback."
+      }
+    },
+    {
+      "id": 498,
+      "model": "V551",
+      "source_urls": [
+        "https://en.wikipedia.org/wiki/Motorola_V500"
+      ],
+      "descriptions": {
+        "ru": "Motorola V551 — североамериканская версия раскладного телефона V547 с поддержкой EDGE и видеозаписи.",
+        "hy": "Motorola V551-ը ծալվող V547 հեռախոսի հյուսիսամերիկյան տարբերակն է՝ EDGE-ի և տեսագրման աջակցությամբ։",
+        "en": "Motorola V551 is the North American version of the V547 flip phone, supporting EDGE and video recording."
+      }
+    },
+    {
+      "id": 501,
+      "model": "V505",
+      "source_urls": [
+        "https://en.wikipedia.org/wiki/Motorola_V500",
+        "https://fr.wikipedia.org/wiki/Liste_des_produits_Motorola"
+      ],
+      "descriptions": {
+        "ru": "Motorola V505 — модификация раскладного GSM-телефона семейства V500. Поддерживает четыре диапазона GSM.",
+        "hy": "Motorola V505-ը V500 ընտանիքի ծալվող GSM հեռախոսի տարբերակ է։ Աջակցում է GSM-ի չորս հաճախականային տիրույթների։",
+        "en": "Motorola V505 is a variant of the V500 family of flip phones with quad-band GSM support."
+      }
+    },
+    {
+      "id": 505,
+      "model": "V330",
+      "source_urls": [
+        "https://en.wikipedia.org/wiki/Motorola_V500",
+        "https://www.gsmarena.com/motorola_v300-479.php"
+      ],
+      "descriptions": {
+        "ru": "Motorola V330 — раскладной телефон, пришедший на смену V300. Поддерживает GSM 850/900/1800/1900 и EDGE.",
+        "hy": "Motorola V330-ը ծալվող հեռախոս է, որը հաջորդել է V300-ին։ Աջակցում է GSM 850/900/1800/1900 և EDGE տեխնոլոգիաներին։",
+        "en": "Motorola V330 is a flip phone succeeding the V300, with GSM 850/900/1800/1900 and EDGE support."
+      }
+    }
+  ]
+}
