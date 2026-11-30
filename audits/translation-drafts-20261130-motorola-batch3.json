@@ -1,0 +1,29 @@
+{
+  "status": "draft_only",
+  "models": [
+    {
+      "id": 454,
+      "model_name": "C651",
+      "source_url": "https://pt.wikipedia.org/wiki/Lista_de_produtos_da_Motorola",
+      "ru": "Мобильный телефон Motorola C651 в корпусе-моноблоке с цветным экраном и поддержкой GSM.",
+      "hy": "Motorola C651 բջջային հեռախոս՝ մոնոբլոկ կառուցվածքով, գունավոր էկրանով և GSM կապի աջակցությամբ։",
+      "en": "The Motorola C651 is a candybar mobile phone with a color display and GSM connectivity."
+    },
+    {
+      "id": 491,
+      "model_name": "V710",
+      "source_url": "https://en.wikipedia.org/wiki/Motorola_V710",
+      "ru": "Телефон-раскладушка 2004 года с поддержкой CDMA, цветным экраном, камерой 1 Мп, Bluetooth и картами памяти TransFlash.",
+      "hy": "2004 թվականի ծալովի բջջային հեռախոս՝ CDMA կապի աջակցությամբ, գունավոր էկրանով, 1 ՄՊ տեսախցիկով, Bluetooth-ով և TransFlash հիշողության քարտերի աջակցությամբ։",
+      "en": "A 2004 CDMA flip phone featuring a color screen, a 1 MP camera, Bluetooth and a TransFlash memory card slot."
+    },
+    {
+      "id": 507,
+      "model_name": "V265",
+      "source_url": "https://pt.wikipedia.org/wiki/Lista_de_produtos_da_Motorola",
+      "ru": "Мобильный телефон Motorola серии V с поддержкой CDMA.",
+      "hy": "Motorola-ի V շարքի բջջային հեռախոս՝ CDMA կապի աջակցությամբ։",
+      "en": "A Motorola V-series mobile phone supporting CDMA networks."
+    }
+  ]
+}
