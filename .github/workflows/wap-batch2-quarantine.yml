@@ -1,0 +1,65 @@
+name: WAP batch 2 quarantine
+on:
+  push:
+    branches: ['wap/java-import-batch-2-20261201']
+    paths: ['.github/workflows/wap-batch2-quarantine.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Download and inspect without executing MIDlets
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import urllib.request, pathlib, zipfile, io, hashlib, json, concurrent.futures
+          root=pathlib.Path('quarantine'); root.mkdir()
+          jobs=[
+            ('dofcalc','https://www.jibble.org/dofcalc/DOFCalc','DOFCalc'),
+            ('crossword','https://www.jibble.org/midlets/CrosswordSolver','CrosswordSolver'),
+            ('wakeonlan','https://www.jibble.org/midlets/WakeOnLan','WakeOnLan'),
+            ('junzip','https://downloads.sourceforge.net/project/junzip/Junzip-unsigned.v0.9','Junzip-unsigned.v0.9')]
+          def download(url):
+            with urllib.request.urlopen(urllib.request.Request(url,headers={'User-Agent':'RetroPhone-Armenia archival validation'}),timeout=20) as r:
+              if not r.url.startswith('https://'): raise ValueError('Non-HTTPS redirect')
+              data=r.read(5*1024*1024+1)
+              if len(data)>5*1024*1024: raise ValueError('File too large')
+              return data
+          def attrs(raw):
+            out={}; key=None
+            for line in raw.decode('utf-8-sig').splitlines():
+              if line.startswith(' ') and key: out[key]+=line[1:]
+              elif ': ' in line: key,val=line.split(': ',1);out[key]=val
+            return out
+          def check(job):
+            ident,url,name=job
+            try:
+              jar=download(url+'.jar');jad=download(url+'.jad')
+              a=attrs(jad)
+              with zipfile.ZipFile(io.BytesIO(jar)) as z:
+                entries=z.infolist()
+                if len(entries)>5000 or sum(x.file_size for x in entries)>30*1024*1024: raise ValueError('Archive limits')
+                if z.testzip(): raise ValueError('CRC failure')
+                m=attrs(z.read('META-INF/MANIFEST.MF'))
+                if not any(x.filename.endswith('.class') for x in entries): raise ValueError('No classes')
+              if int(a.get('MIDlet-Jar-Size','-1'))!=len(jar): raise ValueError('JAD size mismatch')
+              if a.get('MIDlet-Jar-URL')!=name+'.jar': raise ValueError('Unexpected JAR URL')
+              for k in ('MIDlet-Name','MIDlet-Vendor','MIDlet-Version'):
+                if not m.get(k) or a.get(k)!=m[k]: raise ValueError('Manifest mismatch: '+k)
+              if not m.get('MIDlet-1') or not m.get('MicroEdition-Profile','').startswith('MIDP'): raise ValueError('Not confirmed Java ME')
+              dest=root/ident;dest.mkdir();(dest/(name+'.jar')).write_bytes(jar);(dest/(name+'.jad')).write_bytes(jad)
+              return {'id':ident,'status':'structural_check_only','jar_size':len(jar),'jar_sha256':hashlib.sha256(jar).hexdigest(),'jad_sha256':hashlib.sha256(jad).hexdigest(),'profile':m.get('MicroEdition-Profile'),'configuration':m.get('MicroEdition-Configuration'),'permissions':m.get('MIDlet-Permissions'),'publication_allowed':False}
+            except Exception as e: return {'id':ident,'status':'blocked','error':str(e)[:300],'publication_allowed':False}
+          with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool: report=list(pool.map(check,jobs))
+          (root/'report.json').write_text(json.dumps(report,indent=2))
+          print(json.dumps(report,indent=2))
+          PY
+      - name: Keep isolated report and candidate files
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: wap-batch2-quarantine
+          path: quarantine/
+          retention-days: 7
