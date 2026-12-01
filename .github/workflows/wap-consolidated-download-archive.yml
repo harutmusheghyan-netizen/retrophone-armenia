@@ -1,0 +1,74 @@
+name: WAP consolidated download archive
+on:
+  push:
+    branches: ['wap/java-import-batch-2-20261201']
+    paths: ['.github/workflows/wap-consolidated-download-archive.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  consolidate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Consolidate exact original files without executing them
+        env:
+          ARCHIVE_TOKEN: ${{ github.token }}
+        run: |
+          python3 - <<'PY'
+          import json, hashlib, pathlib, zipfile, io, urllib.request, urllib.parse, os, re
+          registry=json.loads(pathlib.Path('wap-research/verified-download-registry-20261201.json').read_text())
+          rows=registry['entries']
+          assert len(rows)==36 and len({r['jar_sha256'] for r in rows})==36
+          root=pathlib.Path('consolidated'); root.mkdir()
+          index={}; notes={}
+          for aid in sorted({r['artifact_id'] for r in rows}):
+            req=urllib.request.Request('https://api.github.com/repos/'+os.environ['GITHUB_REPOSITORY']+'/actions/artifacts/'+str(aid)+'/zip',headers={'Accept':'application/vnd.github+json','User-Agent':'RetroPhone archive consolidation'})
+            req.add_unredirected_header('Authorization','Bearer '+os.environ['ARCHIVE_TOKEN'])
+            with urllib.request.urlopen(req,timeout=40) as response:
+              if not response.url.startswith('https://'): raise ValueError('HTTPS required')
+              raw=response.read(30*1024*1024+1)
+            if len(raw)>30*1024*1024: raise ValueError('Archive size limit')
+            with zipfile.ZipFile(io.BytesIO(raw)) as z:
+              entries=z.infolist()
+              if len(entries)>1000 or sum(x.file_size for x in entries)>50*1024*1024: raise ValueError('Archive limits')
+              if z.testzip(): raise ValueError('Archive CRC')
+              for e in entries:
+                if e.is_dir(): continue
+                p=pathlib.PurePosixPath(e.filename)
+                if p.is_absolute() or '..' in p.parts: raise ValueError('Unsafe path')
+                if p.suffix.lower() in ('.jar','.jad'):
+                  b=z.read(e); digest=hashlib.sha256(b).hexdigest()
+                  index[(aid,digest)]=b
+                elif p.name.lower()=='readme.txt':
+                  notes[(aid,str(p.parent))]=z.read(e)
+            print('Verified source artifact',aid)
+          def fname(url):
+            u=urllib.parse.urlsplit(url)
+            s=pathlib.PurePosixPath(u.fragment or u.path).name
+            if not re.fullmatch(r'[A-Za-z0-9_.-]+',s) or s in ('.','..'): raise ValueError('Unsafe filename')
+            return s
+          for r in rows:
+            aid=r['artifact_id']; sha=r['jar_sha256']
+            jb=index[(aid,sha)]; db=index[(aid,r['jad_sha256'])]
+            assert len(jb)==r.get('bytes',r.get('jar_size'))
+            dest=root/r['category']/sha
+            dest.mkdir(parents=True)
+            (dest/fname(r['jar_url'])).write_bytes(jb)
+            (dest/fname(r['jad_url'])).write_bytes(db)
+            for (a,parent),b in notes.items():
+              if a==aid and pathlib.PurePosixPath(parent).name==sha: (dest/'readme.txt').write_bytes(b)
+            (dest/'metadata.json').write_text(json.dumps(r,ensure_ascii=False,indent=2))
+          (root/'registry.json').write_text(json.dumps(registry,ensure_ascii=False,indent=2))
+          (root/'README.txt').write_text('Internal quarantine archive. 32 game packages and 4 applications. Original binaries and descriptors verified against prior SHA-256 values. No publication permission or safety guarantee. Device tests, license and security review pending.\n')
+          print('Verified packages:',len(rows),'JAR/JAD files:',2*len(rows))
+          PY
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: retrophone-java-quarantine-36
+          path: consolidated/
+          retention-days: 30
+          if-no-files-found: error
