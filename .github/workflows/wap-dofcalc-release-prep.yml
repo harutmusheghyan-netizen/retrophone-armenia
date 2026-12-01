@@ -1,0 +1,52 @@
+name: WAP DOFCalc release preparation
+on:
+  push:
+    branches: ['wap/java-import-batch-2-20261201']
+    paths: ['.github/workflows/wap-dofcalc-release-prep.yml']
+permissions:
+  contents: read
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Prepare original binaries and source for review
+        run: |
+          python3 - <<'PY'
+          import hashlib, pathlib, urllib.request, zipfile, io, json
+          p=pathlib.Path('dofcalc-review'); p.mkdir()
+          files={
+            'DOFCalc.jar':'e0ca3b543b35758885cd588e86d385e6f753bede89a841a6610879cfe432be6f',
+            'DOFCalc.jad':'c0bc93b3c98df9bdb79fc5301b45d5398f4f99b58d2901a4628d5ddeebaa3a43',
+            'DOFCalc.java':'ca344f207765e03d10de400288da3fefa12df04560a241fffed2c321c95e3860'}
+          def get(url,limit=1048576):
+            with urllib.request.urlopen(url,timeout=20) as r:
+              if not r.url.startswith('https://'): raise ValueError('HTTPS required')
+              b=r.read(limit+1)
+              if len(b)>limit: raise ValueError('Size limit')
+              return b
+          for name,digest in files.items():
+            b=get('https://www.jibble.org/dofcalc/'+name)
+            assert hashlib.sha256(b).hexdigest()==digest, name+' changed'
+            (p/name).write_bytes(b)
+          with zipfile.ZipFile(p/'DOFCalc.jar') as z:
+            assert z.testzip() is None
+            assert 'DOFCalc.class' in z.namelist()
+            inventory=z.namelist()
+            for name in inventory:
+              if not name.endswith('.class') and not name.endswith('/') and not name.startswith('META-INF/'):
+                print('Non-class resource requiring source review:',name)
+          license_page=get('https://www.jibble.org/licenses/')
+          (p/'AUTHOR-LICENSE-PAGE.html.txt').write_bytes(license_page)
+          (p/'COPYING-GPL-2.0.txt').write_bytes(get('https://www.gnu.org/licenses/old-licenses/gpl-2.0.txt'))
+          (p/'COPYING-GPL-3.0.txt').write_bytes(get('https://www.gnu.org/licenses/gpl-3.0.txt'))
+          (p/'README.txt').write_text('DOFCalc by Paul James Mutton, 2005. Original files, unmodified. Source: https://www.jibble.org/dofcalc/ . Author declares GPL/commercial dual license; exact GPL version and completeness of corresponding source, resources and build instructions must be reviewed. GPL reference texts supplied for review, not a new license grant. Not approved for publication. MIDP 2.0 / CLDC 1.1. Device testing and independent security review pending.\n')
+          meta={'name':'DOFCalc','author':'Paul James Mutton','year':2005,'profile':'MIDP 2.0','configuration':'CLDC 1.1','hashes':files,'jar_entries':inventory,'publication_allowed':False,'descriptions':{'ru':'Калькулятор глубины резкости для фотоаппаратов.','hy':'Լուսանկարչական ապարատի դաշտի խորության հաշվիչ։','en':'Depth of field calculator for cameras.'}}
+          (p/'metadata.json').write_text(json.dumps(meta,ensure_ascii=False,indent=2))
+          print(json.dumps(meta,ensure_ascii=False,indent=2))
+          PY
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: wap-dofcalc-release-review
+          path: dofcalc-review/
+          retention-days: 7
