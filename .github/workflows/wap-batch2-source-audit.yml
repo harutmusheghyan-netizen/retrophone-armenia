@@ -1,0 +1,66 @@
+name: WAP batch 2 source audit
+on:
+  push:
+    branches: ['wap/java-import-batch-2-20261201']
+    paths: ['.github/workflows/wap-batch2-source-audit.yml']
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Audit exact binaries and locate corresponding source
+        run: |
+          python3 - <<'PY'
+          import urllib.request, zipfile, io, hashlib, pathlib, json, re, concurrent.futures
+          root=pathlib.Path('audit'); root.mkdir()
+          apps=[
+            ('dofcalc','https://www.jibble.org/dofcalc/DOFCalc.jar','e0ca3b543b35758885cd588e86d385e6f753bede89a841a6610879cfe432be6f','https://www.jibble.org/dofcalc/DOFCalc.java'),
+            ('crossword','https://www.jibble.org/midlets/CrosswordSolver.jar','66bbedd5838b1092d635f9ff620d4d27d0caf4de14254b89f42d07515b1c8f7a',None),
+            ('wakeonlan','https://www.jibble.org/midlets/WakeOnLan.jar','a0059599336928fed43b750baddd9eed6615aece4c29b4b37d2babc4c3bcde60',None),
+            ('junzip','https://downloads.sourceforge.net/project/junzip/Junzip-unsigned.v0.9.jar','2f7dab67102b48214ec901e4ef860ab9730178c24384272d849a5252739a5c31',None)]
+          def get(url):
+            with urllib.request.urlopen(urllib.request.Request(url,headers={'User-Agent':'RetroPhone-Armenia archival validation'}),timeout=20) as r:
+              if not r.url.startswith('https://'): raise ValueError('Non-HTTPS redirect')
+              b=r.read(5*1024*1024+1)
+              if len(b)>5*1024*1024: raise ValueError('Size limit')
+              return b
+          def inspect(a):
+            ident,url,expected,source=a
+            report={'id':ident,'publication_allowed':False}
+            try:
+              data=get(url)
+              if hashlib.sha256(data).hexdigest()!=expected: raise ValueError('Binary changed since quarantine')
+              folder=root/ident; folder.mkdir()
+              with zipfile.ZipFile(io.BytesIO(data)) as z:
+                items=z.infolist()
+                if len(items)>5000 or sum(x.file_size for x in items)>30*1024*1024: raise ValueError('Archive limits')
+                if z.testzip(): raise ValueError('CRC failure')
+                names=z.namelist()
+                report['classes']=[n for n in names if n.endswith('.class')]
+                report['embedded_source']=[n for n in names if n.endswith('.java')]
+                report['license_candidates']=[n for n in names if re.search(r'(?i)(license|copying|copyright|notice)',n)]
+                report['network_or_file_api_references']=sorted({s.decode() for n in report['classes'] for s in [b'javax/microedition/io/Connector',b'javax/microedition/io/file/FileConnection',b'javax/wireless/messaging',b'javax/microedition/io/HttpConnection',b'javax/microedition/io/DatagramConnection'] if s in z.read(n)})
+                for i,n in enumerate(report['license_candidates']):
+                  if z.getinfo(n).file_size<=100000 and not n.endswith('/'): (folder/('notice-'+str(i)+'.txt')).write_bytes(z.read(n))
+              if source:
+                try:
+                  b=get(source)
+                  if b'public class DOFCalc' not in b: raise ValueError('Unexpected source content')
+                  (folder/'DOFCalc.java').write_bytes(b)
+                  report['author_source_sha256']=hashlib.sha256(b).hexdigest()
+                  report['license_header']=b.decode('utf-8',errors='replace')[:4000]
+                except Exception as e: report['source_error']=str(e)
+              report['status']='review_required'
+            except Exception as e: report.update(status='blocked',error=str(e))
+            return report
+          with concurrent.futures.ThreadPoolExecutor(max_workers=4) as p: report=list(p.map(inspect,apps))
+          (root/'report.json').write_text(json.dumps(report,indent=2))
+          print(json.dumps(report,indent=2))
+          PY
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: wap-batch2-source-audit
+          path: audit/
+          retention-days: 7
