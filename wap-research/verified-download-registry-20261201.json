@@ -627,6 +627,44 @@
       "run_id": 46622571412,
       "artifact_id": 15473816547,
       "publication_allowed": false
+    },
+    {
+      "jar_url": "https://downloads.sourceforge.net/project/javagameframew/j2me-tetris.jar",
+      "jad_url": "https://downloads.sourceforge.net/project/javagameframew/j2me-tetris.jad",
+      "publish": false,
+      "legacy_siemens": false,
+      "jar_sha256": "236dbe45481268af22b1d1c3b16b4bf44092a020428fed8e7d20f19aec354326",
+      "bytes": 49019,
+      "name": "jtris",
+      "profile": "MIDP-2.0",
+      "configuration": "CLDC-1.0",
+      "jad_origin": "original",
+      "jad_sha256": "c9d84ea3917b3f3a086f7d5c2adc8a83f35d28b0ae74e7003016081ecc290ca4",
+      "status": "downloaded_structurally_checked",
+      "device_test_required": true,
+      "category": "game",
+      "run_id": 46623256771,
+      "artifact_id": 15473841638,
+      "publication_allowed": false
+    },
+    {
+      "jar_url": "https://downloads.sourceforge.net/project/j2mereversi/jtReversi-jar/0.87.00/jtReversi.jar",
+      "jad_url": "https://downloads.sourceforge.net/project/j2mereversi/jtReversi-jad/0.87.00/jtReversi.jad",
+      "publish": false,
+      "legacy_siemens": false,
+      "jar_sha256": "8730e35d2f4ecd8002ae362aeffcbbaef9c294bb2c210841abd73a48aee269eb",
+      "bytes": 23571,
+      "name": "jtReversi",
+      "profile": "MIDP-1.0",
+      "configuration": "CLDC-1.0",
+      "jad_origin": "original",
+      "jad_sha256": "3984778110dd579f98ee9a823b2d929f177d949d1e8ee121653d648c750a5509",
+      "status": "downloaded_structurally_checked",
+      "device_test_required": true,
+      "category": "game",
+      "run_id": 46623256771,
+      "artifact_id": 15473841638,
+      "publication_allowed": false
     }
   ]
 }
