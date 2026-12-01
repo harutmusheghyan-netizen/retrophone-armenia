@@ -589,6 +589,44 @@
       "artifact_id": 15472857958,
       "publication_allowed": false,
       "category": "game"
+    },
+    {
+      "jar_url": "https://downloads.sourceforge.net/project/jcaro/JCaro/1.0.5/jcaro-1.0.5-bin.zip#JCaro.jar",
+      "jad_url": "https://downloads.sourceforge.net/project/jcaro/JCaro/1.0.5/jcaro-1.0.5-bin.zip#JCaro.jad",
+      "publish": false,
+      "legacy_siemens": false,
+      "jar_sha256": "4aa308aa61dcb849f324217d8860631fbf8834e4976e2a46c6d652b550f78347",
+      "bytes": 5789,
+      "name": "JCaro",
+      "profile": "MIDP-2.0",
+      "configuration": "CLDC-1.0",
+      "jad_origin": "original",
+      "jad_sha256": "71869951bc81991db7a30000141d7a38a544dab5e2b3edcf053f97fb839b3291",
+      "status": "downloaded_structurally_checked",
+      "device_test_required": true,
+      "category": "game",
+      "run_id": 46622571412,
+      "artifact_id": 15473816547,
+      "publication_allowed": false
+    },
+    {
+      "jar_url": "https://downloads.sourceforge.net/project/j2mw-pacman329/j2mw-pacman329/2003May13/pacman.jar",
+      "jad_url": "https://downloads.sourceforge.net/project/j2mw-pacman329/j2mw-pacman329/2003May13/pacman.jad",
+      "publish": false,
+      "legacy_siemens": false,
+      "jar_sha256": "93eedd23828666c3de2af0fe2724d13bf9023cca4a1d3b21962f0a781f6f8507",
+      "bytes": 15534,
+      "name": "pacman",
+      "profile": "MIDP-2.0",
+      "configuration": "CLDC-1.0",
+      "jad_origin": "original",
+      "jad_sha256": "1c30dbcb382aa97912c8f605530c052a0ac2744949c97e8bb350084f14e49381",
+      "status": "downloaded_structurally_checked",
+      "device_test_required": true,
+      "category": "game",
+      "run_id": 46622571412,
+      "artifact_id": 15473816547,
+      "publication_allowed": false
     }
   ]
 }
