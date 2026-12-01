@@ -1,0 +1,72 @@
+{
+  "batch": 2,
+  "date": "2026-12-01",
+  "production": false,
+  "policy": "Research only. Never publish until binary provenance, exact redistribution license, corresponding source and notices when required, SHA-256, ZIP integrity, Java ME manifest, JAD filename/size, permissions and malware screening are verified. Hardware compatibility is a separate test. Do not execute downloaded code during validation.",
+  "candidates": [
+    {
+      "id": "bomber2",
+      "name": "Bomber 2",
+      "category": "game",
+      "source": "https://j2mebomber.sourceforge.net/index.html",
+      "jar": "https://j2mebomber.sourceforge.net/Bomber.jar",
+      "jad": "https://j2mebomber.sourceforge.net/Bomber.jad",
+      "license": "GPL (exact version and corresponding source to verify)",
+      "status": "binary_fetch_failed",
+      "year": 2005
+    },
+    {
+      "id": "dofcalc",
+      "name": "DOFCalc",
+      "category": "app",
+      "source": "https://www.jibble.org/dofcalc/",
+      "jar": "https://www.jibble.org/dofcalc/DOFCalc.jar",
+      "jad": "https://www.jibble.org/dofcalc/DOFCalc.jad",
+      "sourceCode": "https://www.jibble.org/dofcalc/DOFCalc.java",
+      "license": "GPL (exact version to verify)",
+      "status": "binary_fetch_failed"
+    },
+    {
+      "id": "crosswordsolver",
+      "name": "Crossword Solver",
+      "category": "app",
+      "source": "https://www.jibble.org/midlets/",
+      "license": "GPL (exact version and corresponding source to verify)",
+      "status": "listed_pair_unverified"
+    },
+    {
+      "id": "wakeonlan",
+      "name": "Wake-on-LAN",
+      "category": "app",
+      "source": "https://www.jibble.org/midlets/",
+      "license": "GPL (exact version and corresponding source to verify)",
+      "status": "listed_pair_unverified"
+    },
+    {
+      "id": "junzip",
+      "name": "Junzip 0.9",
+      "category": "app",
+      "source": "https://sourceforge.net/projects/junzip/files/",
+      "jarFilename": "Junzip-unsigned.v0.9.jar",
+      "jadFilename": "Junzip-unsigned.v0.9.jad",
+      "license": "GPL-3.0 (corresponding source to verify)",
+      "status": "listed_pair_unverified"
+    },
+    {
+      "id": "microzip",
+      "name": "MicroZIP",
+      "category": "app",
+      "source": "https://sourceforge.net/projects/microzip/files/",
+      "license": "unverified",
+      "status": "jar_listed_jad_unverified"
+    },
+    {
+      "id": "w4me-station",
+      "name": "w4me-station",
+      "category": "app",
+      "source": "https://github.com/mulfyx/w4me-station",
+      "license": "unverified",
+      "status": "listed_pair_unverified"
+    }
+  ]
+}
