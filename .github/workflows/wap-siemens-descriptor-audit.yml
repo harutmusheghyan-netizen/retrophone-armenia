@@ -1,0 +1,72 @@
+name: WAP Siemens descriptor audit
+on:
+  push:
+    branches: ['wap/java-import-batch-2-20261201']
+    paths: ['.github/workflows/wap-siemens-descriptor-audit.yml']
+permissions:
+  contents: read
+jobs:
+  download:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Fetch original games from publisher websites
+        run: |
+          python3 - <<'PY'
+          import urllib.request, urllib.parse, pathlib, hashlib, zipfile, io, json, re, concurrent.futures, threading
+          from html.parser import HTMLParser
+          root=pathlib.Path('game-quarantine'); root.mkdir()
+          report=[]
+          previous=set('94caee6675319ae02d53a8a65defa07063a2a3acdc98c0c93088886bfb640998 1cbf479e6e25c8e700dc26f7b4aa13298b57c71a26da13ce06576eccd2a12967 c0db06b17260bf16731002f2d68508d17d3519bac24a31c7453507f912165fc3 3b0b0ea98db870d6cebbc7cc2e3e4b022fdf0f80466127190f448ea518fa3f99 a85c30f8d6fa557255c152a379df8e7cbc28a3c93a56d8d240d18cc44d4a9c5b c7c675d810c3f5c7b72100e11bd1e515baa6d5bf980b34501e5052eafa93ffb8'.split())
+          previous.update('7cc3bd2aceb80635ef0e49693d8f7cd69b4343e172e89d3b88ca8713b476fed6 30e33aabc621e3e300e8c144f687962c3dc960dd8b8ce9765275ae2fad21bc21 123551fd5574988d1b17be7e8d66e0b716493d04fd3b9c8e7ad8002453ab1a57'.split())
+          previous.update('cabff79058323316c87b5bccee7b7a5c24233d7bde8f1ebaee76cbcc11c2fbc6 278a52ace8d18c674d18ff24059456bab09f069f2a40db1be323ea37647dd344 3ff1a7aa77f52d2fdc91bd00c01ccc97c39f53ff9d32fd10173c0c3b18c17a07 c9ba9f1f1a6915b2bdb3469b73d79557273adbbbf37e4e6b3044b443266d4aec 898f00f91f6151b109eb3c9ad406251ad42fabb5c4b95166df659588780c346d d78c13d7af42a7e7332d6bd9310b5c6f10f9c43e56a440e2f4d1a99750b2438a 84a8a735c1c713040642278f2580204fe0b9715d46151b60bcb4afa4089c3f40 1e097dd21a103f8a2fce8e0e25deaacb530b318ce36cbf537b2751eda3b5c75b 18cb309a9af61e4524ad4d3643257e74ec2052b0bf4ff037ec41488c62551b9b c179d338aecccf594cd258af4aed119ae9a476b36edf6cc5edd5093d2cff8f9d 2fc957fca6e78f7e21ec6d52fe7b52c4b3c29d4f05c7cae07a2b0106296d2c4e d471874361ffcb93386283fbead329a1e6b975bea9443549cf6ebaf6f5596f13 473c0e6e2765b6a535bd45f77719eb6e06965d16a190f8f56334bbbab61e11c1 6e3ba0d8283279f875e20e6dfbe35de3bd25b74cfbc08f135c3b834aab1ee71c'.split())
+          lock=threading.Lock()
+          def get(url,limit=5242880):
+            with urllib.request.urlopen(urllib.request.Request(url,headers={'User-Agent':'RetroPhone-Armenia archival research'}),timeout=12) as r:
+              if not r.url.startswith('https://'): raise ValueError('HTTPS required')
+              b=r.read(limit+1)
+              if len(b)>limit: raise ValueError('size limit')
+              return b,r.url
+          class Links(HTMLParser):
+            def __init__(self): super().__init__(); self.links=[]
+            def handle_starttag(self,tag,attrs):
+              if tag=='a':
+                h=dict(attrs).get('href')
+                if h:self.links.append(h)
+          def legacy(stem):
+            url='https://www.mulliner.org/wj/'+stem+'.zip'
+            row={'source':url,'publish':False,'status':'review_required'}
+            try:
+              raw,_=get(url)
+              with zipfile.ZipFile(io.BytesIO(raw)) as z:
+                if len(z.infolist())>2000 or sum(x.file_size for x in z.infolist())>30000000: raise ValueError('ZIP limits')
+                if z.testzip(): raise ValueError('ZIP CRC failure')
+                row['entries']=z.namelist()[:80]
+                row['descriptors']=[]
+                for n in z.namelist():
+                  if not n.lower().endswith('.jad'): continue
+                  db=z.read(n)
+                  row['descriptors'].append({'entry':n,'text':db[:8192].decode('utf-8',errors='replace')})
+                row['jars']=[]
+                for j in z.namelist():
+                  if not j.lower().endswith('.jar'): continue
+                  jb=z.read(j)
+                  with zipfile.ZipFile(io.BytesIO(jb)) as inner:
+                    if len(inner.infolist())>5000 or sum(x.file_size for x in inner.infolist())>30000000: raise ValueError('JAR limits')
+                    if inner.testzip(): raise ValueError('JAR CRC failure')
+                    row['jars'].append({'entry':j,'bytes':len(jb),'sha256':hashlib.sha256(jb).hexdigest(),'manifest':inner.read('META-INF/MANIFEST.MF')[:8192].decode('utf-8',errors='replace'),'classes':[n for n in inner.namelist() if n.endswith('.class')][:100]})
+              row['archive_sha256']=hashlib.sha256(raw).hexdigest()
+              (root/(stem+'.zip')).write_bytes(raw)
+              row['status']='original_zip_preserved_review_required'
+            except Exception as e: row.update(status='blocked',error=str(e)[:300])
+            report.append(row)
+          with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
+            list(pool.map(legacy,['Memory','Petres','WayHome']))
+          (root/'report.json').write_text(json.dumps(report,ensure_ascii=False,indent=2))
+          print(json.dumps(report,ensure_ascii=False,indent=2))
+          PY
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: wap-siemens-descriptor-audit
+          path: game-quarantine/
+          retention-days: 7
