@@ -1,0 +1,22 @@
+name: RetroPhone Image Agent handoff preview
+on:
+  push:
+    branches: [experiment/photo-uploader-20261203]
+    paths:
+      - '.github/workflows/news-image-handoff-preview.yml'
+      - 'tools/photo-uploader/*news_image_handoff.py'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  handoff-tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Test queue, transfer and integrity guards
+        working-directory: tools/photo-uploader
+        run: python -m unittest -v test_news_image_queue_preview test_news_image_handoff test_preview_client
