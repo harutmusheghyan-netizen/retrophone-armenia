@@ -1,0 +1,44 @@
+name: RetroPhone reviewed Samsung image batch
+on:
+  push:
+    branches: [experiment/photo-uploader-20261203]
+    paths: ['.github/workflows/photo-uploader-samsung-batch.yml']
+permissions:
+  contents: read
+concurrency:
+  group: retrophone-samsung-reviewed-batch
+  cancel-in-progress: false
+jobs:
+  preview:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Upload reviewed Samsung logo and verify bytes
+        env:
+          RETRO_NEWS_PREVIEW_JWT: ${{ secrets.RETRO_NEWS_PREVIEW_JWT }}
+          RETRO_NEWS_PUBLISH_TOKEN: ${{ secrets.RETRO_NEWS_PUBLISH_TOKEN }}
+        run: |
+          python - <<'PY'
+          import hashlib, os, re, sys, urllib.request
+          sys.path.insert(0, "tools/photo-uploader")
+          from preview_client import submit, NoRedirect
+          opener=urllib.request.build_opener(NoRedirect())
+          req=urllib.request.Request("https://upload.wikimedia.org/wikipedia/commons/f/f1/Samsung_logo_blue.png",headers={"User-Agent":"RetroPhoneArmenia-EditorialPilot/2.0 (https://retrophone-armenia.vercel.app/)"})
+          with opener.open(req,timeout=30) as r:
+              assert r.status==200 and r.headers.get_content_type()=="image/png"
+              data=r.read(55026)
+          assert len(data)==55025 and hashlib.sha1(data).hexdigest()=="92f81105b96bddfef79515bbb252fa8ef1964bff"
+          jwt,token=os.environ["RETRO_NEWS_PREVIEW_JWT"],os.environ["RETRO_NEWS_PUBLISH_TOKEN"]
+          assert jwt and token
+          submit(data,jwt,token)
+          result=submit(data,jwt,token,upload=True)
+          path=result["path"]
+          assert re.fullmatch(r"preview/[0-9a-f-]{36}\.png",path)
+          with opener.open("https://aikxbgixitaaatkmcols.supabase.co/storage/v1/object/public/retrophone-news-images/"+path,timeout=30) as r:
+              assert r.status==200 and r.headers.get_content_type()=="image/png" and r.read(len(data)+1)==data
+          print("PASS: Samsung reviewed logo; object="+path)
+          PY
