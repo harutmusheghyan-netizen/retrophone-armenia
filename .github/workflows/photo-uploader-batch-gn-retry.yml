@@ -1,0 +1,63 @@
+name: RetroPhone Google Nokia reviewed thumbnail retry
+on:
+  push:
+    branches: [experiment/photo-uploader-20261203]
+    paths: ['.github/workflows/photo-uploader-batch-gn-retry.yml']
+permissions:
+  contents: read
+concurrency:
+  group: retrophone-reviewed-gne
+  cancel-in-progress: false
+jobs:
+  preview:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify and upload two reviewed PNG thumbnails
+        env:
+          RETRO_NEWS_PREVIEW_JWT: ${{ secrets.RETRO_NEWS_PREVIEW_JWT }}
+          RETRO_NEWS_PUBLISH_TOKEN: ${{ secrets.RETRO_NEWS_PUBLISH_TOKEN }}
+        run: |
+          python - <<'PY'
+          import hashlib,os,re,sys,urllib.request,struct
+          sys.path.insert(0,"tools/photo-uploader")
+          from preview_client import submit,NoRedirect
+          opener=urllib.request.build_opener(NoRedirect())
+          jwt,token=os.environ["RETRO_NEWS_PREVIEW_JWT"],os.environ["RETRO_NEWS_PUBLISH_TOKEN"]
+          assert jwt and token
+          files=[
+              ("google","https://upload.wikimedia.org/wikipedia/commons/thumb/e/ee/Google_2026_logo.svg/960px-Google_2026_logo.svg.png","png",(960,292)),
+              ("nokia","https://upload.wikimedia.org/wikipedia/commons/thumb/c/ca/Nokia_2023.svg/1280px-Nokia_2023.svg.png","png",(1280,301))
+          ]
+          errors=[]
+          for label,url,ext,dimensions in files:
+              try:
+                  req=urllib.request.Request(url,headers={"User-Agent":"RetroPhoneArmenia-EditorialPilot/2.0 (https://retrophone-armenia.vercel.app/)"})
+                  mime="image/png" if ext=="png" else "image/jpeg"
+                  with opener.open(req,timeout=30) as r:
+                      assert r.status==200 and r.geturl()==url and r.headers.get_content_type()==mime, "Unexpected HTTP response or MIME"
+                      data=r.read(5*1024*1024+1)
+                  assert 1024<=len(data)<=5*1024*1024, "Invalid byte length"
+                  if dimensions:
+                      assert data[:8]==b"\x89PNG\r\n\x1a\n", "Invalid PNG header"
+                      w,h=struct.unpack(">II",data[16:24])
+                      print("Dimensions: "+label+" "+str(w)+"x"+str(h))
+                      assert 300<=w<=1600 and 50<=h<=600 and abs(w/h-dimensions[0]/dimensions[1])<0.06, "Unexpected aspect ratio"
+                  else:
+                      assert data[:2]==b"\xff\xd8" and data[-2:]==b"\xff\xd9"
+                  submit(data,jwt,token)
+                  result=submit(data,jwt,token,upload=True)
+                  path=result["path"]
+                  assert re.fullmatch(r"preview/[0-9a-f-]{36}\."+ext,path)
+                  with opener.open("https://aikxbgixitaaatkmcols.supabase.co/storage/v1/object/public/retrophone-news-images/"+path,timeout=30) as r:
+                      assert r.status==200 and r.headers.get_content_type()==mime and r.read(len(data)+1)==data
+                  print("PASS: "+label+"; object="+path+"; bytes="+str(len(data))+"; sha256="+hashlib.sha256(data).hexdigest())
+              except Exception as exc:
+                  errors.append(label)
+                  print("FAIL: "+label+"; "+type(exc).__name__+"; "+str(exc)[:150])
+          if errors: sys.exit(1)
+          PY
