@@ -1,0 +1,28 @@
+name: RetroPhone Image Agent queue preview
+on:
+  push:
+    branches: [experiment/photo-uploader-20261203]
+    paths:
+      - '.github/workflows/news-image-queue-preview.yml'
+      - 'tools/photo-uploader/*news_image_queue_preview.py'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: retrophone-news-image-queue-preview
+  cancel-in-progress: false
+jobs:
+  preview:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Test queue selection and fail-closed guards
+        working-directory: tools/photo-uploader
+        run: python -m unittest -v test_news_image_queue_preview
+      - name: Read live news queue (no writes or generation)
+        working-directory: tools/photo-uploader
+        run: python news_image_queue_preview.py
