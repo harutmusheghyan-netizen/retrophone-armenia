@@ -1,0 +1,54 @@
+name: RetroPhone authorized Storage preview
+on:
+  push:
+    branches: [experiment/photo-uploader-20261203]
+    paths: ['.github/workflows/photo-uploader-storage-preview.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: photo-uploader-storage-preview
+  cancel-in-progress: false
+jobs:
+  preview:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Check credential availability and verify one synthetic preview upload
+        env:
+          RETRO_NEWS_PREVIEW_JWT: ${{ secrets.RETRO_NEWS_PREVIEW_JWT }}
+          RETRO_NEWS_PUBLISH_TOKEN: ${{ secrets.RETRO_NEWS_PUBLISH_TOKEN }}
+        run: |
+          python - <<'PY'
+          import hashlib, os, re, struct, sys, urllib.request, zlib
+          sys.path.insert(0, "tools/photo-uploader")
+          from preview_client import submit, NoRedirect
+          names = ("RETRO_NEWS_PREVIEW_JWT", "RETRO_NEWS_PUBLISH_TOKEN")
+          missing = [name for name in names if not os.environ.get(name)]
+          if missing:
+              raise SystemExit("BLOCKED: missing GitHub Actions secrets: " + ", ".join(missing))
+          jwt, token = (os.environ[name] for name in names)
+          def chunk(kind, data):
+              return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xffffffff)
+          rows = b"".join(b"\0" + hashlib.shake_256(b"RetroPhone isolated test" + bytes([y])).digest(64*3) for y in range(64))
+          image = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB",64,64,8,2,0,0,0)) + chunk(b"IDAT",zlib.compress(rows)) + chunk(b"IEND",b"")
+          assert len(image) >= 1024
+          result = submit(image, jwt, token)
+          assert result["size"] == len(image) and result["format"] == "png"
+          print("PASS: authorized validation")
+          result = submit(image, jwt, token, upload=True)
+          path = result.get("path", "")
+          if not re.fullmatch(r"preview/[0-9a-f-]{36}\.png", path):
+              raise SystemExit("Unexpected object path")
+          url = "https://aikxbgixitaaatkmcols.supabase.co/storage/v1/object/public/retrophone-news-images/" + path
+          with urllib.request.build_opener(NoRedirect()).open(url, timeout=30) as response:
+              actual = response.read(len(image)+1)
+              assert response.status == 200 and response.headers.get_content_type() == "image/png"
+          assert actual == image, "Downloaded content differs"
+          print("PASS: Storage preview bytes verified; object=" + path)
+          print("Synthetic test image only; no news record updated")
+          PY
