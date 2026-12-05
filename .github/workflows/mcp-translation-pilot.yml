@@ -1,0 +1,35 @@
+name: MCP translation read-only pilot
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  pilot:
+    if: github.ref == 'refs/heads/experiment/mcp-agent-translation'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    env:
+      MCP_TOKEN: ${{ secrets.RETRO_MCP_TRANSLATION_TOKEN }}
+      VERCEL_BYPASS: ${{ secrets.RETRO_MCP_VERCEL_BYPASS }}
+    steps:
+      - name: Check credentials and read catalog counts
+        shell: bash
+        run: |
+          set -eu
+          test -n "$MCP_TOKEN" || { echo "Missing translation credential"; exit 1; }
+          test -n "$VERCEL_BYPASS" || { echo "Missing Vercel automation credential"; exit 1; }
+          python3 - <<'PY'
+          import os, json, urllib.request
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self, *args, **kwargs):
+                  return None
+          opener = urllib.request.build_opener(NoRedirect())
+          req = urllib.request.Request(
+              "https://retrophone-mcp.vercel.app/api/agent-mcp",
+              data=json.dumps({"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"catalog_visible_counts","arguments":{}}}).encode(),
+              headers={"Authorization":"Bearer "+os.environ["MCP_TOKEN"],"x-vercel-protection-bypass":os.environ["VERCEL_BYPASS"],"Content-Type":"application/json","Accept":"application/json, text/event-stream"})
+          with opener.open(req, timeout=30) as response:
+              result=json.load(response)
+          assert result.get("id")==1 and "error" not in result and isinstance(result.get("result"),dict) and not result["result"].get("isError"), "MCP call failed"
+          print("Read-only MCP call returned success; verify role in server audit.")
+          PY
