@@ -1,0 +1,50 @@
+name: RetroPhone licensed news image pilot 67
+on:
+  push:
+    branches: [experiment/photo-uploader-20261203]
+    paths: ['.github/workflows/photo-uploader-news67.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: retrophone-news67-preview
+  cancel-in-progress: false
+jobs:
+  preview:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Download verified editorial logo and upload one preview
+        env:
+          RETRO_NEWS_PREVIEW_JWT: ${{ secrets.RETRO_NEWS_PREVIEW_JWT }}
+          RETRO_NEWS_PUBLISH_TOKEN: ${{ secrets.RETRO_NEWS_PUBLISH_TOKEN }}
+        run: |
+          python - <<'PY'
+          import hashlib, os, re, sys, urllib.request
+          sys.path.insert(0, "tools/photo-uploader")
+          from preview_client import submit, NoRedirect
+          url = "https://upload.wikimedia.org/wikipedia/commons/d/de/AsusTek-black-logo.png"
+          opener = urllib.request.build_opener(NoRedirect())
+          request = urllib.request.Request(url, headers={"User-Agent":"RetroPhoneArmenia-EditorialPilot/2.0 (https://retrophone-armenia.vercel.app/)"})
+          with opener.open(request, timeout=30) as r:
+              assert r.status == 200 and r.headers.get_content_type() == "image/png"
+              image = r.read(5*1024*1024+1)
+          assert len(image) == 31052 and hashlib.sha1(image).hexdigest() == "5a02655f58bc637d0a784a4946c7a6be61330d9d", "Source differs from reviewed Commons revision"
+          jwt, token = os.environ["RETRO_NEWS_PREVIEW_JWT"], os.environ["RETRO_NEWS_PUBLISH_TOKEN"]
+          assert jwt and token, "Missing authorized credentials"
+          result = submit(image, jwt, token)
+          assert result["size"] == len(image) and result["format"] == "png"
+          result = submit(image, jwt, token, upload=True)
+          path = result["path"]
+          assert re.fullmatch(r"preview/[0-9a-f-]{36}\.png", path)
+          public = "https://aikxbgixitaaatkmcols.supabase.co/storage/v1/object/public/retrophone-news-images/" + path
+          with opener.open(public, timeout=30) as r:
+              assert r.status == 200 and r.headers.get_content_type() == "image/png"
+              assert r.read(len(image)+1) == image
+          print("PASS: news=67; verified original PNG; object=" + path)
+          print("No article fields changed by this workflow")
+          PY
