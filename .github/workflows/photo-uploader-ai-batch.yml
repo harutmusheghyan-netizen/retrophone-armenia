@@ -1,0 +1,55 @@
+name: RetroPhone AI news image batch
+on:
+  push:
+    branches: [experiment/photo-uploader-20261203]
+    paths: ['tools/photo-uploader/ai-news-batch.zip']
+permissions:
+  contents: read
+concurrency:
+  group: retrophone-ai-news-first-batch
+  cancel-in-progress: false
+jobs:
+  upload:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify archive and upload new images only
+        env:
+          RETRO_NEWS_PREVIEW_JWT: ${{ secrets.RETRO_NEWS_PREVIEW_JWT }}
+          RETRO_NEWS_PUBLISH_TOKEN: ${{ secrets.RETRO_NEWS_PUBLISH_TOKEN }}
+        run: |
+          python - <<'PY'
+          import hashlib, os, re, sys, urllib.request, zipfile
+          sys.path.insert(0,"tools/photo-uploader")
+          from preview_client import submit, NoRedirect
+          manifest = {"36":[1775770,"24500dad72483c07b981762fa56daf70f1671a5b6bf00048f8172956ee225d71"],"54":[2132670,"477623ca8095afdc8f18ea063565565d5caa5a15d20610dd0e6084a830ae8f9b"],"55":[2763752,"54d36fb9256017f56e53578fee97e71c9daaf34071f82a5b830f134b31e32656"],"56":[2127292,"f74c481dd5540a3a1f3f50e4bfa80d04fe7e04258e0901a2d5525acd9526ed3e"],"59":[1897005,"e59810c049899a6235872917028684609d33a8e9d7fc42981bffd302f32eddb2"],"60":[1871429,"b4eb7fe70ccdee9605cc19cceaad1372af61b6af90f6054251bca6ccbdd9223e"],"61":[2097136,"fd89a9f8536191d8e951d3c7b94ceb49c1b366d3cdb316201183b7702ab95517"],"63":[2672714,"55d3576cc500eb0ae9ccb307742c135dd96925027e6e03ae4325213c0f35ca74"],"64":[2160080,"46e0c332372233b541b11923cfd29d8b1dc10f820c51318c6466893db90e626e"],"66":[2831383,"1cc4b5e2d469d6c0ea7db65ccd7c88c0bcfe69e19af9593f4ae4cf848bff43d2"],"67":[2060007,"5dbb42b46fb9098e51a28509bb5c5757d3d26e44cecbf2b9caa7f5fa9ada36ea"]}
+          jwt, token = os.environ["RETRO_NEWS_PREVIEW_JWT"], os.environ["RETRO_NEWS_PUBLISH_TOKEN"]
+          assert jwt and token, "Missing authorized credentials"
+          opener=urllib.request.build_opener(NoRedirect())
+          data_by_id={}
+          with zipfile.ZipFile("tools/photo-uploader/ai-news-batch.zip") as z:
+              names=z.namelist()
+              assert len(names)==len(manifest) and set(names)=={i+".png" for i in manifest}
+              for i,(size,digest) in manifest.items():
+                  info=z.getinfo(i+".png")
+                  assert info.file_size==size and 1024<=size<=5*1024*1024
+                  data=z.read(info)
+                  assert data.startswith(b"\x89PNG\r\n\x1a\n") and hashlib.sha256(data).hexdigest()==digest
+                  data_by_id[i]=data
+          # Verify every input before any upload; never extract archive entries to disk.
+          for i,data in data_by_id.items():
+              result=submit(data,jwt,token)
+              assert result["size"]==len(data) and result["format"]=="png"
+          for i,data in data_by_id.items():
+              result=submit(data,jwt,token,upload=True)
+              path=result["path"]
+              assert re.fullmatch(r"preview/[0-9a-f-]{36}\.png",path)
+              with opener.open("https://aikxbgixitaaatkmcols.supabase.co/storage/v1/object/public/retrophone-news-images/"+path,timeout=30) as r:
+                  assert r.status==200 and r.headers.get_content_type()=="image/png" and r.read(len(data)+1)==data
+              print("PASS: id="+i+"; object="+path+"; sha256="+manifest[i][1],flush=True)
+          print("No news records changed. Existing image links preserved.")
+          PY
