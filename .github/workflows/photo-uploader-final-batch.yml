@@ -1,0 +1,73 @@
+name: RetroPhone final reviewed news image batch
+on:
+  push:
+    branches: [experiment/photo-uploader-20261203]
+    paths: ['.github/workflows/photo-uploader-final-batch.yml']
+permissions:
+  contents: read
+concurrency:
+  group: retrophone-final-reviewed-images
+  cancel-in-progress: false
+jobs:
+  preview:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Upload reviewed sources and verify exact stored bytes
+        env:
+          RETRO_NEWS_PREVIEW_JWT: ${{ secrets.RETRO_NEWS_PREVIEW_JWT }}
+          RETRO_NEWS_PUBLISH_TOKEN: ${{ secrets.RETRO_NEWS_PUBLISH_TOKEN }}
+        run: |
+          python - <<'PY'
+          import hashlib,os,re,sys,urllib.request,urllib.parse,struct
+          sys.path.insert(0,"tools/photo-uploader")
+          from preview_client import submit,NoRedirect
+          opener=urllib.request.build_opener(NoRedirect())
+          jwt,token=os.environ["RETRO_NEWS_PREVIEW_JWT"],os.environ["RETRO_NEWS_PUBLISH_TOKEN"]
+          assert jwt and token
+          files=[
+              (36,"OpenAI_Logo_Since_February_2025.png","png",None),
+              (38,"Qualcomm.jpg","jpg",None),
+              (44,"Anthropic_logo.svg","png",960),
+              (51,"Signal-Logo.svg","png",960),
+              (52,"Logo-nvidia-transparent-PNG.png","png",None),
+              (59,"HONOR_Logo.png","png",None),
+              (61,"Amazon_2024.svg","png",960),
+              (65,"Charles_III_of_the_United_Kingdom_in_2024_(cropped).jpg","jpg",None)
+          ]
+          failed=[]
+          for id,name,ext,thumb in files:
+              try:
+                  md5=hashlib.md5(name.encode()).hexdigest()
+                  part=urllib.parse.quote(name,safe="()_-.")
+                  root="https://upload.wikimedia.org/wikipedia/commons/"
+                  path=md5[0]+"/"+md5[:2]+"/"+part
+                  url=root+("thumb/"+path+"/"+str(thumb)+"px-"+part+".png" if thumb else path)
+                  mime="image/png" if ext=="png" else "image/jpeg"
+                  req=urllib.request.Request(url,headers={"User-Agent":"RetroPhoneArmenia-EditorialPilot/2.0 (https://retrophone-armenia.vercel.app/)"})
+                  with opener.open(req,timeout=30) as r:
+                      assert r.status==200 and r.headers.get_content_type()==mime,"HTTP or MIME mismatch"
+                      data=r.read(5*1024*1024+1)
+                  assert 1024<=len(data)<=5*1024*1024,"Invalid length"
+                  if ext=="png":
+                      assert data.startswith(b"\x89PNG\r\n\x1a\n")
+                      w,h=struct.unpack(">II",data[16:24])
+                      assert 100<=w<=4000 and 30<=h<=4000
+                  else:
+                      assert data.startswith(b"\xff\xd8") and data.endswith(b"\xff\xd9")
+                  submit(data,jwt,token)
+                  result=submit(data,jwt,token,upload=True)
+                  obj=result["path"]
+                  assert re.fullmatch(r"preview/[0-9a-f-]{36}\."+ext,obj)
+                  with opener.open("https://aikxbgixitaaatkmcols.supabase.co/storage/v1/object/public/retrophone-news-images/"+obj,timeout=30) as r:
+                      assert r.status==200 and r.headers.get_content_type()==mime and r.read(len(data)+1)==data
+                  print("PASS: id="+str(id)+"; object="+obj+"; bytes="+str(len(data))+"; sha256="+hashlib.sha256(data).hexdigest())
+              except Exception as exc:
+                  failed.append(id)
+                  print("FAIL: id="+str(id)+"; "+type(exc).__name__+"; "+str(exc)[:150])
+          if failed: sys.exit(1)
+          PY
