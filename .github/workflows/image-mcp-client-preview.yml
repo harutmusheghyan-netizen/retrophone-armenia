@@ -1,0 +1,30 @@
+name: RetroPhone Image Agent MCP client preview
+on:
+  push:
+    branches: [experiment/photo-uploader-20261203]
+    paths:
+      - '.github/workflows/image-mcp-client-preview.yml'
+      - 'tools/photo-uploader/*mcp_image_agent_client.py'
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Test role isolation and client safeguards
+        working-directory: tools/photo-uploader
+        run: python -m unittest -v test_mcp_image_agent_client test_news_image_queue_preview test_news_image_handoff test_preview_client
+      - name: Confirm client fails closed without credentials
+        working-directory: tools/photo-uploader
+        run: |
+          set +e
+          python mcp_image_agent_client.py
+          status=$?
+          test "$status" -eq 2
