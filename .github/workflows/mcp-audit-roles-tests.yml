@@ -1,0 +1,63 @@
+name: MCP audit role tests
+on:
+  push:
+    branches: [experiment/mcp-agent-translation]
+    paths:
+      - 'mcp-security-preview/audit-*.sql'
+      - '.github/workflows/mcp-audit-roles-tests.yml'
+permissions:
+  contents: read
+jobs:
+  roles:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: disposable_test_only
+        ports:
+          - 5432:5432
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      PGHOST: localhost
+      PGUSER: postgres
+      PGPASSWORD: disposable_test_only
+      PGDATABASE: postgres
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Test isolated permissions
+        run: |
+          set -eu
+          psql -v ON_ERROR_STOP=1 -c 'CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role;'
+          psql -v ON_ERROR_STOP=1 -f mcp-security-preview/audit-schema-draft.sql
+          psql -v ON_ERROR_STOP=1 -f mcp-security-preview/audit-roles-draft.sql
+          psql -v ON_ERROR_STOP=1 <<'SQL'
+          SET ROLE mcp_audit_writer;
+          INSERT INTO mcp_audit.mcp_audit_events(event_id,at,version,role,tool,ok,elapsed_ms)
+          VALUES ('test',now(),'0.6.0','manager','selftest',true,1) ON CONFLICT DO NOTHING;
+          INSERT INTO mcp_audit.mcp_audit_events(event_id,at,version,role,tool,ok,elapsed_ms)
+          VALUES ('test',now(),'0.6.0','manager','selftest',true,1) ON CONFLICT DO NOTHING;
+          RESET ROLE;
+          SET ROLE mcp_audit_reader;
+          DO $$ BEGIN
+            IF (SELECT count(*) FROM mcp_audit.mcp_audit_events) <> 1 THEN RAISE EXCEPTION 'Dedup failed'; END IF;
+          END $$;
+          SQL
+          deny() {
+            if psql -v ON_ERROR_STOP=1 -c "SET ROLE $1; $2"; then
+              echo "Unexpected permission"; exit 1
+            fi
+          }
+          deny mcp_audit_writer 'SELECT * FROM mcp_audit.mcp_audit_events'
+          for role in mcp_audit_writer mcp_audit_reader; do
+            deny "$role" 'DELETE FROM mcp_audit.mcp_audit_events'
+            deny "$role" 'UPDATE mcp_audit.mcp_audit_events SET ok=false'
+            deny "$role" 'TRUNCATE mcp_audit.mcp_audit_events'
+          done
+          deny mcp_audit_reader "INSERT INTO mcp_audit.mcp_audit_events(event_id,at,version,tool,ok,elapsed_ms) VALUES ('other',now(),'0.6.0','test',true,1)"
+          for role in anon authenticated service_role; do
+            deny "$role" 'SELECT * FROM mcp_audit.mcp_audit_events'
+          done
