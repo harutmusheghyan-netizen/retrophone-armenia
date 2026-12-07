@@ -1,0 +1,21 @@
+-- Preview migration only. Do not apply to production without approval.
+create schema if not exists research_library;
+revoke all on schema research_library from public, anon, authenticated;
+create table if not exists research_library.documents (
+ id text primary key check (id ~ '^[a-f0-9]{64}$'),
+ source text not null check (source like 'https://%'),
+ title text not null default '',
+ format text not null,
+ indexed_at timestamptz not null default now()
+);
+create table if not exists research_library.chunks (
+ document_id text not null references research_library.documents(id) on delete cascade,
+ start_offset integer not null check(start_offset >= 0),
+ body text not null check(char_length(body)<=1200),
+ search_vector tsvector generated always as (to_tsvector('simple'::regconfig,body)) stored,
+ primary key(document_id,start_offset)
+);
+create index if not exists library_chunks_search on research_library.chunks using gin(search_vector);
+alter table research_library.documents enable row level security;
+alter table research_library.chunks enable row level security;
+revoke all on all tables in schema research_library from public, anon, authenticated;
