@@ -1,0 +1,22 @@
+name: Agent Network isolated tests
+on:
+  push:
+    branches:
+      - experiment/agent-network-v0.1
+    paths:
+      - 'agent-network/**'
+      - '.github/workflows/agent-network-isolated.yml'
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Check Node version
+        run: node --version
+      - name: Run isolated tests
+        run: node --test agent-network/*.test.mjs
