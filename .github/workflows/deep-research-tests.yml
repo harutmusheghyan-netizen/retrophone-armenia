@@ -1,0 +1,17 @@
+name: Deep Research Preview tests
+on:
+  push:
+    branches: [experiment/deep-research-4]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test research-v4/*.test.mjs
