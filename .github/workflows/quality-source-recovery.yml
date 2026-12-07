@@ -1,0 +1,40 @@
+name: Quality source recovery probe
+on:
+  push:
+    branches: [experiment/agent-network-v0.1]
+    paths: ['.github/workflows/quality-source-recovery.yml']
+permissions: {}
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Check existing public routes without credentials or source export
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import urllib.request, urllib.error, hashlib, json
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self, *args, **kwargs):
+                  return None
+          opener = urllib.request.build_opener(NoRedirect())
+          targets = [
+              ("admin_quality", "https://retrophone-admin-etalon.vercel.app/quality-report.html", "44b55c0b6f020412d215dfa18cfb588368203315"),
+              ("quality_preview", "https://retrophone-quality-preview.vercel.app/", "403eedf0090a3f8a5017bc659a27b61c4fa78242")
+          ]
+          for name, url, expected in targets:
+              report = {"route": name}
+              try:
+                  with opener.open(urllib.request.Request(url, headers={"User-Agent":"RetroPhone-source-check/1.0"}), timeout=15) as r:
+                      data = r.read(2_000_001)
+                      report.update(status=r.status, bytes=len(data))
+                      if len(data) <= 2_000_000:
+                          h = hashlib.sha1(data).hexdigest()
+                          s = data.decode("utf-8", errors="replace").lower()
+                          report.update(sha1=h, exact_known_snapshot=(h==expected), complete_html=("</html>" in s), quality_marker=("контроль качества" in s or "работа ai-агентов" in s), truncated=("[truncated]" in s))
+              except urllib.error.HTTPError as e:
+                  report.update(status=e.code)
+              except Exception as e:
+                  report.update(error=type(e).__name__)
+              print(json.dumps(report, ensure_ascii=False))
+          PY
