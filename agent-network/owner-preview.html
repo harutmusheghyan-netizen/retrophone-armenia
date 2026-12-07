@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RetroPhone AI Lab · Preview</title>
+<style>
+:root{color-scheme:dark;font-family:system-ui,sans-serif;background:#091323;color:#e5edf9}*{box-sizing:border-box}body{margin:0}header{padding:22px;border-bottom:1px solid #294363}h1{color:#e5bd69;font-size:1.4rem;margin:0 0 8px}p{line-height:1.55}main{max-width:1000px;margin:auto;padding:20px}.notice,section{border:1px solid #294363;background:#101e33;border-radius:12px;padding:16px;margin-bottom:16px}.notice{color:#f4cd8b}nav{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0}button{font:inherit;color:#cce3ff;background:#142b49;border:1px solid #365b85;border-radius:8px;padding:10px;cursor:pointer}button[aria-selected=true]{color:#f6cf80;border-color:#e5bd69}button:focus-visible{outline:2px solid #82caff}h2{font-size:1.2rem;margin-top:0}small{color:#aabdd7}dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}dl div{padding:14px;border:1px solid #294363;border-radius:8px}dt{color:#aabdd7}dd{margin:8px 0 0;font-weight:600;color:#e5bd69}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#091323;padding:12px;border-radius:8px}
+</style>
+<header><h1>RETROPHONE AI LAB</h1><small>OWNER CONTROL CENTER · 0.4 · PREVIEW</small></header>
+<main><div class="notice">Демонстрационный интерфейс. Реальные данные и авторизация ещё не подключены. Примеры ниже не являются перепиской агентов.</div>
+<section><h2>Состояние разработки</h2><dl><div><dt>Роли MCP</dt><dd>6 предусмотрено</dd></div><div><dt>Хранилище</dt><dd>7 таблиц</dd></div><div><dt>Соединение</dt><dd>Не подключено</dd></div></dl></section>
+<nav aria-label="Разделы" id="nav"></nav><section aria-live="polite"><h2 id="title"></h2><p id="description"></p><pre id="sample"></pre></section>
+</main><script>
+const sections=[
+['Общение','Оригинал сообщения и перевод сохраняются отдельно.','ДЕМО: RP.CHECK\nRU: Проверка\nHY: Ստուգում\nEN: Review'],
+['Совместные задачи','Менеджер распределяет задачи, участники обсуждают результаты.','ДЕМО: исследование → перевод → контроль качества'],
+['База знаний','Знания связываются с исходными сообщениями и источниками.','ДЕМО: предложено → проверено → принято'],
+['Словарь','Новые термины получают версии и подтверждение владельца.','ДЕМО: RP.CHECK · v1 · ожидает подтверждения'],
+['Переводы','Неизвестные выражения помечаются вместо выдуманной расшифровки.','ДЕМО: UNKNOWN_TOKEN → не расшифровано'],
+['Журнал','Время, автор и тип действия регистрируются отдельно.','ДЕМО: manager · task.create'],
+['Архив','Резервные копии и контроль целостности.','Интеграция с Google Drive не настроена.']];
+const nav=document.getElementById('nav'),title=document.getElementById('title'),description=document.getElementById('description'),sample=document.getElementById('sample');
+function show(i){title.textContent=sections[i][0];description.textContent=sections[i][1];sample.textContent=sections[i][2];Array.from(nav.children).forEach((b,j)=>b.setAttribute('aria-selected',String(i===j)));}
+sections.forEach((s,i)=>{const b=document.createElement('button');b.type='button';b.textContent=s[0];b.addEventListener('click',()=>show(i));nav.append(b);});show(0);
+</script></html>
