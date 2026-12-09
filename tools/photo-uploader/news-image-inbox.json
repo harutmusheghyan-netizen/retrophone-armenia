@@ -3,41 +3,41 @@
   "mode": "preview_only",
   "provider": "ChatGPT",
   "source": "public news API",
-  "total": 62,
+  "total": 65,
   "counts": {
-    "missing": 3,
+    "missing": 6,
     "replace": 47,
     "review": 0,
     "complete": 12
   },
   "jobs": [
     {
-      "id": 73,
-      "slug": "oppo-find-x10-nepal-dec-2026",
+      "id": 77,
+      "slug": "oneplus-pad-go-2r-india-dec-2026",
       "state": "missing",
-      "title_ru": "OPPO представила серию Find X10 в Непале",
-      "title_hy": "OPPO-ն Նեպալում ներկայացրել է Find X10 շարքը",
-      "title_en": "OPPO introduces Find X10 series in Nepal",
+      "title_ru": "OnePlus объявила индийские цены Pad Go 2r",
+      "title_hy": "OnePlus-ը հայտարարել է Pad Go 2r-ի գները Հնդկաստանում",
+      "title_en": "OnePlus announces Pad Go 2r pricing in India",
       "expected_old_url": null,
       "stage": "awaiting_generation"
     },
     {
-      "id": 71,
-      "slug": "whatsapp-balsio-group-chats-dec-2026",
+      "id": 76,
+      "slug": "ericsson-etisalat-6g-dec-2026",
       "state": "missing",
-      "title_ru": "WhatsApp запускает межплатформенные групповые чаты в Европе",
-      "title_hy": "WhatsApp-ը Եվրոպայում գործարկում է միջհարթակային խմբային զրույցներ",
-      "title_en": "WhatsApp rolls out cross-platform group chats in Europe",
+      "title_ru": "Ericsson и etisalat UAE расширяют сотрудничество по 6G",
+      "title_hy": "Ericsson-ը և etisalat UAE-ն ընդլայնում են 6G համագործակցությունը",
+      "title_en": "Ericsson and etisalat UAE expand 6G collaboration",
       "expected_old_url": null,
       "stage": "awaiting_generation"
     },
     {
-      "id": 70,
-      "slug": "anthropic-openai-cryptography-dec-2026",
+      "id": 75,
+      "slug": "cohere-transcribe-2-dec-2026",
       "state": "missing",
-      "title_ru": "OpenAI и Anthropic ускоряют переход на постквантовое шифрование",
-      "title_hy": "OpenAI-ն և Anthropic-ն արագացնում են անցումը հետքվանտային գաղտնագրության",
-      "title_en": "OpenAI and Anthropic accelerate post-quantum migration",
+      "title_ru": "Cohere выпустила две модели распознавания речи",
+      "title_hy": "Cohere-ը թողարկել է խոսքի ճանաչման երկու մոդել",
+      "title_en": "Cohere releases two speech recognition models",
       "expected_old_url": null,
       "stage": "awaiting_generation"
     }
