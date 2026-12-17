@@ -3,41 +3,41 @@
   "mode": "preview_only",
   "provider": "ChatGPT",
   "source": "public news API",
-  "total": 65,
+  "total": 68,
   "counts": {
-    "missing": 6,
+    "missing": 9,
     "replace": 47,
     "review": 0,
     "complete": 12
   },
   "jobs": [
     {
-      "id": 77,
-      "slug": "oneplus-pad-go-2r-india-dec-2026",
+      "id": 80,
+      "slug": "lg-tmobile-sda-driving-test-dec-2026",
       "state": "missing",
-      "title_ru": "OnePlus объявила индийские цены Pad Go 2r",
-      "title_hy": "OnePlus-ը հայտարարել է Pad Go 2r-ի գները Հնդկաստանում",
-      "title_en": "OnePlus announces Pad Go 2r pricing in India",
+      "title_ru": "LG и T-Mobile испытали автомобильную систему связи 5G",
+      "title_hy": "LG-ն և T-Mobile-ը փորձարկել են ավտոմեքենաների 5G կապի համակարգը",
+      "title_en": "LG and T-Mobile test automotive 5G connectivity",
       "expected_old_url": null,
       "stage": "awaiting_generation"
     },
     {
-      "id": 76,
-      "slug": "ericsson-etisalat-6g-dec-2026",
+      "id": 79,
+      "slug": "nokia-bt-network-2034-dec-2026",
       "state": "missing",
-      "title_ru": "Ericsson и etisalat UAE расширяют сотрудничество по 6G",
-      "title_hy": "Ericsson-ը և etisalat UAE-ն ընդլայնում են 6G համագործակցությունը",
-      "title_en": "Ericsson and etisalat UAE expand 6G collaboration",
+      "title_ru": "Nokia и BT продлили сетевое сотрудничество до 2034 года",
+      "title_hy": "Nokia-ն և BT-ն երկարաձգել են ցանցային համագործակցությունը մինչև 2034 թվականը",
+      "title_en": "Nokia and BT extend network partnership through 2034",
       "expected_old_url": null,
       "stage": "awaiting_generation"
     },
     {
-      "id": 75,
-      "slug": "cohere-transcribe-2-dec-2026",
+      "id": 78,
+      "slug": "anthropic-arm-mhs-dec-2026",
       "state": "missing",
-      "title_ru": "Cohere выпустила две модели распознавания речи",
-      "title_hy": "Cohere-ը թողարկել է խոսքի ճանաչման երկու մոդել",
-      "title_en": "Cohere releases two speech recognition models",
+      "title_ru": "Anthropic и Arm расширяют стандарт управления физическими устройствами",
+      "title_hy": "Anthropic-ը և Arm-ը ընդլայնում են ֆիզիկական սարքերի կառավարման ստանդարտը",
+      "title_en": "Anthropic and Arm expand hardware control standard",
       "expected_old_url": null,
       "stage": "awaiting_generation"
     }
