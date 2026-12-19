@@ -1,0 +1,50 @@
+# Research Engine 4.0 — integration preview
+
+## Status and safety gates
+
+Development branch only. Active Supabase project `aikxbgixitaaatkmcols` is explicitly rejected by the PostgreSQL adapter. On December 20, 2026 the connected account listed only this active project; two other projects were inactive. No cloud project, branch, paid API, migration, deployment or schedule was created. Use a separately verified, explicitly authorized Preview project within the user's existing cost constraints. Do not reactivate unrelated projects or modify the catalog.
+
+The available local environment has no PostgreSQL server/CLI or pg driver. Adapter query, parameterization, transaction and guard tests use a simulated pool, not a real Supabase database. SQL must still be applied and tested in an isolated approved Preview before any deployment. No migration or credential is applied automatically.
+
+## International metadata
+
+The original library discovery (Internet Archive, Open Library, Google Books) remains unchanged. New `discoverInternational(query)` sources:
+- US Library of Congress: https://www.loc.gov/apis/json-and-yaml/requests/parameters/
+- Crossref: https://www.crossref.org/documentation/retrieve-metadata/rest-api/
+- French Gallica SRU: https://api.bnf.fr/index.php/fr/demarrer-avec-les-api-gallica
+- Europeana Search: https://europeana.atlassian.net/wiki/spaces/EF/pages/2385739812 (requires an explicitly provided key; disabled by default).
+
+All return metadata candidates only, not downloadable or approved documents. Requests are bounded, no redirects, no paid keys by default. Gallica's local UTF-8 XML worker rejects DTDs and entities. No live provider requests were executed; mocked fixtures test parsing and errors. German DNB, Chinese/Korean archives and manufacturer archives are planned, not connected.
+
+## Supabase (separate Preview only)
+
+Document schema and additional term index are in `library-index.sql`. It is a draft SQL file under the preexisting research-v4 path, not an applied Supabase migration. A DBA must validate in a disposable local or separately authorized Preview environment first, with the Supabase CLI migration workflow and advisor checks. Keep research_library private, never add it to exposed schemas. Dedicated NOLOGIN group roles are reader and writer; use separate restricted LOGIN users granted only the corresponding group membership. Do not grant these roles to public, anon, authenticated, service_role, or browser users. The guard table is initialized only by the DBA in the separately verified Preview, using its real project reference:
+
+```sql
+insert into research_library.preview_guard(singleton,environment,project_ref)
+values (true,'preview','<separate-preview-project-ref>');
+```
+
+Use a TLS-verified direct PostgreSQL or session-pooler connection from a persistent trusted server, or a suitable transaction pooler on serverless. Reference: https://supabase.com/docs/guides/database/connecting-to-postgres. Use a server-side pg-compatible pool installed/pinned in the host project, not a browser key, and never commit a DSN/password. The adapter does not create connections itself. Initialize with `openPreviewPostgresLibrary(pool,{projectRef,write:false})` for query-only MCP, or `write:true` for an isolated import worker. The import worker must explicitly call `importDocument(localStore.exportDocument(id),{approved:true})` for each document after verifying rights and destination. Same document IDs are idempotent, imports preserve page and OCR data, and a transaction rolls back on error. The existing local SQLite index remains the primary working store; continuous synchronization, cache and queue replication are not implemented.
+
+## Existing RetroPhone MCP
+
+Read-only Vercel inspection located the latest Production deployment `dpl_5qb3ShiUhd6RoEH4c1dEwYrMfLDR` of retrophone-mcp. The deployment lists `src/lib/server.js`, `src/lib/auth.js`, `src/api/mcp.js`, `src/api/agent-mcp.js`. Package metadata specifies version 0.5.0, SDK 1.26.0 and zod 3.25.76. The retrieved server source is truncated; do not reconstruct or overwrite it. The latest non-production deployment is a separate static page, not the full MCP source.
+
+`registerResearchLibraryTools(server,{z,store,queue,getReviewedSources,authorize})` targets the current SDK v1 registerTool shape (https://ts.sdk.modelcontextprotocol.io/server). In a complete, version-controlled copy of the existing server, invoke this inside its authenticated server factory with a host-supplied authorization callback using the existing verified agent scopes. Default behavior is fail-closed; check authorization on every call, never trust caller role claims. Registers exact search, concept search, evidence report, and optional local acquisition counts. It does not register rights approval, indexing or arbitrary network actions. The current server code, routes, agent tokens and Production deployment remain untouched. SDK adapter tested with a registration double, not the live SDK transport.
+
+## Local operator UI
+
+Run on a trusted local Linux machine with Node 22.13+, Python 3 and optional local native document parsers. Keep both SQLite files outside Git, in a private directory. Generate a unique random token (do not reuse a production password) and set it in the local shell:
+
+```sh
+mkdir -m 700 -p "$HOME/research-library"
+export RESEARCH_PANEL_TOKEN="$(openssl rand -hex 24)"
+node research-v4/panel-server.mjs "$HOME/research-library/library.sqlite" "$HOME/research-library/acquisition.sqlite"
+```
+
+Open http://127.0.0.1:8765 on that same device, using username operator and the local token. The UI intentionally binds to loopback, requires Basic authentication for all assets/API calls, rejects unexpected Host/Origin and cross-origin writes, and uses a restrictive CSP. It is not suitable for public HTTP hosting. It exposes actual store counts, search, source discovery, queue review/approval, a bounded worker run and unreviewed evidence reports. The source approval note must describe actual document-specific rights review. No live DB, network operations or browser credentials are wired in automatically. The interface is distinct from Etalon 4; integrating the panel with main admin authentication and making it remotely accessible requires a separately approved secure deployment.
+
+## Verification
+
+`node --test research-v4/*.test.mjs` covers old modules, provider parsing, SQL adapter mocks, SDK-registration mock, authenticated localhost HTTP routes and origin restrictions. Real Postgres, live source connectivity, SDK transport and cross-device visual checks remain pending.

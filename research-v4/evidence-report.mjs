@@ -135,14 +135,14 @@ export async function researchSpecificationReport(store,model,{reviews=[],limitP
  const candidates=extractSpecificationCandidates([...hits.values()],model);
  // Independently derive document fingerprints from indexed text, not from reviewer labels.
  const fingerprints=new Map();
- const enriched=reviews.map(r=>{
+ const enriched=await Promise.all(reviews.map(async r=>{
   if(!r||typeof r.documentId!=='string'||!(/^[a-f0-9]{64}$/.test(r.documentId)))return r;
   if(!fingerprints.has(r.documentId)){
-   const exported=store.exportDocument(r.documentId);
+   const exported=await store.exportDocument(r.documentId);
    fingerprints.set(r.documentId,exported?{source:exported.document.source,contentFingerprint:hash(JSON.stringify(exported.chunks.map(c=>c.body)))}:null);
   }
   const local=fingerprints.get(r.documentId);
   return local?.source===r.source?{...r,contentFingerprint:local.contentFingerprint}:{...r,identityConfirmed:false};
- });
+ }));
  return {...compareSpecificationEvidence(candidates,{model,reviews:enriched}),retrieval:{passages:hits.size,candidates:candidates.length,limitPerField,exhaustive:false}};
 }

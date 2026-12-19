@@ -1,0 +1,22 @@
+'use strict';
+const $=id=>document.getElementById(id),status=$('status');
+const states={pending_review:'Проверка прав',ready:'Готов к загрузке',running:'Обработка',retry:'Повтор',indexed:'В библиотеке',needs_ocr:'Требуется OCR',blocked:'Заблокирован',failed:'Ошибка'};
+function el(tag,text,cls){const node=document.createElement(tag);if(text!==undefined)node.textContent=String(text);if(cls)node.className=cls;return node;}
+function link(url){try{const u=new URL(url);if(u.protocol!=='https:'||u.username||u.password)return el('span','Недопустимая ссылка','muted');const a=el('a',u.hostname+' · источник');a.href=u.href;a.target='_blank';a.rel='noopener noreferrer';return a;}catch{return el('span','Источник неизвестен','muted');}}
+async function api(path,input){const opts=input===undefined?{}:{method:'POST',headers:{'content-type':'application/json','x-library-ui':'1'},body:JSON.stringify(input)};const r=await fetch(path,opts),d=await r.json();if(!r.ok)throw Error(d.error??'Ошибка');return d;}
+function render(container,items,renderItem){container.replaceChildren();if(!items.length){container.append(el('p','Нет записей','empty'));return;}for(const item of items){const row=el('div',undefined,'item');renderItem(row,item);container.append(row);}}
+let running=false;
+async function action(fn){if(running)return;running=true;status.textContent='Выполняется…';document.querySelectorAll('button').forEach(b=>b.disabled=true);try{await fn();status.textContent='Готово';}catch(e){status.textContent=e.message;}finally{running=false;document.querySelectorAll('button').forEach(b=>b.disabled=false);}}
+async function refresh(){const d=await api('/api/status');$('documents').textContent=d.library.documents;$('chunks').textContent=d.library.chunks;$('pending').textContent=d.queue.pending_review??0;$('ready').textContent=d.queue.ready??0;
+ $('sources').replaceChildren(...d.sources.map(s=>el('span',s.name+(s.keyRequired?' · ключ':' · метаданные'))));
+ render($('jobs'),d.jobs,(row,j)=>{const c=j.candidate;row.append(el('h3',c.title),el('p',c.name+' · '+Math.round(c.size/1024)+' КБ','muted'),el('span',states[j.state]??j.state,'tag'),el('p',c.license??'Лицензия не подтверждена','muted'),link(c.metadataSource));if(j.error)row.append(el('p',j.error,'muted'));
+  if(c.approvalEligible&&['pending_review','blocked','failed'].includes(j.state)){const form=el('form'),note=el('input'),b=el('button','Одобрить файл');note.required=true;note.minLength=10;note.maxLength=1000;note.placeholder='Основание проверки прав';note.setAttribute('aria-label','Основание проверки прав');form.append(note,b);form.addEventListener('submit',e=>{e.preventDefault();action(async()=>{await api('/api/approve',{key:j.key,fingerprint:c.fingerprint,note:note.value});await refresh();});});row.append(form);}
+ });
+}
+$('refresh').onclick=()=>action(refresh);
+$('search').onsubmit=e=>{e.preventDefault();action(async()=>{const d=await api('/api/search',{query:new FormData(e.target).get('query')});render($('results'),d.results,(row,x)=>{row.append(el('h3',x.title||'Документ'),el('p',x.text),el('p',x.locator?'Раздел / страница '+x.locator.number+' · непроверенный фрагмент':'Непроверенный фрагмент','muted'),link(x.source));});});};
+$('discover').onsubmit=e=>{e.preventDefault();action(async()=>{const d=await api('/api/discover',{query:new FormData(e.target).get('query')});render($('discovery'),d.candidates,(row,x)=>{row.append(el('h3',x.title),el('span',x.sourceName+' · только метаданные','tag'),el('p',x.rightsMetadata.join('; ')||'Права не подтверждены','muted'),link(x.url));});if(d.errors.length)$('discovery').append(el('p','Недоступные источники: '+d.errors.map(x=>x.provider).join(', '),'muted'));});};
+$('archive').onclick=()=>action(async()=>{const query=new FormData($('discover')).get('query');if(!query.trim())throw Error('Введите запрос');const d=await api('/api/archive-discover',{query});$('discovery').replaceChildren(el('p','Найдено файлов: '+d.candidates.length));await refresh();});
+$('run').onclick=()=>action(async()=>{await api('/api/run',{});await refresh();});
+$('evidence').onsubmit=e=>{e.preventDefault();action(async()=>{const d=await api('/api/evidence',{model:new FormData(e.target).get('model')});$('evidence-results').replaceChildren(el('p','Непроверенные кандидаты: '+d.unreviewed.length+' · расхождения: '+d.observedDifferences.length+' · публикация запрещена','muted'));render($('evidence-results'),d.unreviewed,(row,x)=>{row.append(el('h3',x.field),el('p',x.quote),link(x.source));});});};
+action(refresh);
