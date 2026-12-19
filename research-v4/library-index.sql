@@ -19,3 +19,7 @@ create index if not exists library_chunks_search on research_library.chunks usin
 alter table research_library.documents enable row level security;
 alter table research_library.chunks enable row level security;
 revoke all on all tables in schema research_library from public, anon, authenticated;
+
+-- Optional provenance fields for section/page-aware indexing; compatible with existing rows.
+alter table research_library.chunks add column if not exists locator jsonb;
+alter table research_library.chunks add column if not exists section_offset integer check(section_offset >= 0);
