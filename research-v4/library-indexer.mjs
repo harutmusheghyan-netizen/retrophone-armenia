@@ -16,7 +16,7 @@ export {searchIndex};
 
 // Existing TXT API remains unchanged. Mixed-format ingestion is explicit and bounded.
 import {readArchiveDocument} from './archive-binary.mjs';
-export async function ingestApprovedDocuments(items,{reader=readArchiveDocument,textReader=readArchiveText}={}){
+export async function ingestApprovedDocuments(items,{reader=readArchiveDocument,textReader=readArchiveText,store}={}){
  const documents=new Map(),errors=[],diagnostics=[];
  for(const item of items.slice(0,20)){
   try{
@@ -26,6 +26,7 @@ export async function ingestApprovedDocuments(items,{reader=readArchiveDocument,
    if(result.ocrReport)diagnostics.push({name:item.name,ocrReport:result.ocrReport});
    if(result.status==='needs_ocr')throw Error('needs_ocr');
    const doc=indexDocument({source:result.source,title:item.title||item.name,format,...(format==='txt'?{text:result.text}:{sections:result.sections})});
+   if(store)store.saveDocument(doc);
    documents.set(doc.id,doc);
   }catch(e){errors.push({name:item?.name,error:String(e.message??e)});}
  }

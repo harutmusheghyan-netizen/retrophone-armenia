@@ -23,3 +23,20 @@ const result = await extractDocument(bytes, 'pdf', {
 The worker renders a single page at a time (longest dimension at most 2500 pixels), bounds output and subprocess time and cleans up temporary files. Each call attempts at most 10 OCR pages (default 5); use `fromPage` to work on subsequent pages. Each result is a partial extraction if `ocrReport.unresolved` is nonempty. Use `mergePdfExtractions([first, second, ...])` from ocr.mjs to assemble results for the same PDF before indexing. The SHA-256 of the source bytes prevents mixing editions; native text takes precedence and overlapping pages are deduplicated. Persistent batch storage is not implemented yet. Unresolved pages and errors are reported; the mixed archive ingestion API returns OCR diagnostics. Search and MCP results retain OCR method, language, page and mean word confidence (0–100; heuristic, not factual reliability). SQL provenance columns are prepared but not applied.
 
 Run `node --test research-v4/*.test.mjs`. The real OCR test creates a mixed PDF using Pillow/ReportLab and verifies extraction with local English OCR, the search index and the MCP adapter. It skips if these test dependencies or Tesseract/Poppler are missing. Russian and Armenian language packs and native DjVuLibre extraction were not available in the development environment; do not claim they were tested. Production remains unchanged; no paid API is used.
+
+## Local persistent library
+
+Node 22.13+ includes SQLite; no database server or paid API is required. Use an isolated private Linux directory outside the Git repository. The database is created with mode 0600; the application must protect the parent directory and backups. Schema v1 stores documents, chunks, OCR metadata, a Unicode-normalized inverted term index and completed reading cache entries. A transaction commits an entire index; identical document IDs are deduplicated. Search uses indexed term lookups instead of loading every document, ranking with the same coverage/term-frequency formula as the in-memory index. It returns unverified excerpts, not verified facts.
+
+Example (use only for books with reviewed access/indexing rights, and supply their genuine source URL):
+
+```sh
+mkdir -m 700 -p "$HOME/research-library"
+node research-v4/library-cli.mjs ingest "$HOME/research-library/library.sqlite" ./manual.pdf https://example.org/manual.pdf pdf --approved --ocr eng
+node research-v4/library-cli.mjs search "$HOME/research-library/library.sqlite" "Nokia battery"
+node research-v4/library-cli.mjs stats "$HOME/research-library/library.sqlite"
+```
+
+`indexApprovedBytes` caches completed readings by exact byte hash, source and versioned extraction profile. Changed bytes or extraction settings trigger new reading; incomplete OCR is not marked complete. Partial documents can be searched, but merging OCR batches over independent runs and removing superseded partial versions are not automatic yet; the explicit mergePdfExtractions helper remains available. The archive ingestion function can accept a local store to persist indexed results, but its existing downloads still repeat; automatic remote freshness/revalidation is future work.
+
+`createStoredLibrarySearchHandler` uses a read-only SQLite store behind the existing MCP tool schema. No live MCP deployment or authentication changes. `exportDocument(id)` provides document and chunk records in the columns of the existing isolated PostgreSQL/Supabase migration (without generated search_vector). It does not send data to Supabase; future PostgreSQL indexing/ranking may differ and must be tested in a separate environment before any production use.

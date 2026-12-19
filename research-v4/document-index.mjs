@@ -1,5 +1,5 @@
 import {createHash} from 'node:crypto';
-const tokens=s=>String(s).normalize('NFKC').toLowerCase().match(/[\p{L}\p{M}\p{N}]+/gu)||[];
+export const tokenizeTerms=s=>String(s).normalize('NFKC').toLowerCase().match(/[\p{L}\p{M}\p{N}]+/gu)||[];
 export function indexDocument({source,text,title='',format='txt',sections}){
  if(typeof source!=='string'||!/^https:\/\//.test(source))throw Error('Invalid document');
  const legacy=sections===undefined;
@@ -13,7 +13,7 @@ export function indexDocument({source,text,title='',format='txt',sections}){
   for(let start=0;start<chars.length;start+=1000){
    const body=chars.slice(start,start+1200).join('');
    if(!body.trim())continue;
-   const terms=Object.create(null);for(const t of tokens(body))terms[t]=(terms[t]||0)+1;
+   const terms=Object.create(null);for(const t of tokenizeTerms(body))terms[t]=(terms[t]||0)+1;
    chunks.push({id:id+':'+(offset+start),documentId:id,source,title,format,start:offset+start,text:body,terms,...(!legacy?{locator:section.locator,sectionOffset:start,...(section.extractionMethod==='ocr'?{extractionMethod:'ocr',ocrConfidence:section.ocrConfidence,ocrLanguages:section.ocrLanguages}:{})}:{})});
   }
   offset+=chars.length+1;
@@ -21,7 +21,7 @@ export function indexDocument({source,text,title='',format='txt',sections}){
  return {id,source,title,format,chunks,status:'unverified_document_text'};
 }
 export function searchIndex(documents,query,limit=20){
- const q=[...new Set(tokens(query))];if(!q.length)return [];
+ const q=[...new Set(tokenizeTerms(query))];if(!q.length)return [];
  return documents.flatMap(d=>d.chunks).map(c=>{
   const counts=q.map(t=>Object.hasOwn(c.terms,t)?c.terms[t]:0);
   const coverage=counts.filter(x=>x>0).length/q.length;
