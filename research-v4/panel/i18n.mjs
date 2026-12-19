@@ -3,6 +3,7 @@
 export const languages=Object.freeze(['ru','hy','en']);
 const catalog={
  ru:{
+  dnb:'Немецкая национальная библиотека',ndl:'Национальная парламентская библиотека Японии',openlibrary:'Open Library',inspectArchive:'Проверить файлы Internet Archive',archiveRestricted:'Доступ ограничен; файлы не добавлены.',
   taskList:'Список задач',rights:'Проверка прав и лицензий',rightsIneligible:'Файл не соответствует условиям одобрения. Загрузка заблокирована.',
   pageTitle:'RetroPhone — исследовательская библиотека',heading:'Исследовательская библиотека',subtitle:'RetroPhone Armenia · локальная лаборатория',preview:'ТЕСТОВАЯ ВЕРСИЯ',language:'Язык интерфейса',
   libraryStatus:'Состояние библиотеки',documents:'Документы',chunks:'Текстовые фрагменты',pending:'Ожидают проверки',ready:'Готовы к загрузке',
@@ -18,6 +19,7 @@ const catalog={
   evidenceNotice:'Сведения источника сохраняются на языке оригинала.'
  },
  hy:{
+  dnb:'Գերմանիայի ազգային գրադարան',ndl:'Ճապոնիայի ազգային խորհրդարանական գրադարան',openlibrary:'Open Library',inspectArchive:'Ստուգել Internet Archive-ի ֆայլերը',archiveRestricted:'Հասանելիությունը սահմանափակ է, ֆայլեր չեն ավելացվել։',
   taskList:'Առաջադրանքների ցանկ',rights:'Իրավունքների և լիցենզիաների ստուգում',rightsIneligible:'Ֆայլը չի համապատասխանում հաստատման պայմաններին։ Ներբեռնումն արգելափակված է։',
   pageTitle:'RetroPhone — հետազոտական գրադարան',heading:'Հետազոտական գրադարան',subtitle:'RetroPhone Armenia · տեղային լաբորատորիա',preview:'ՓՈՐՁՆԱԿԱՆ',language:'Միջերեսի լեզու',
   libraryStatus:'Գրադարանի վիճակը',documents:'Փաստաթղթեր',chunks:'Տեքստային հատվածներ',pending:'Սպասում են ստուգման',ready:'Պատրաստ են ներբեռնման',
@@ -33,6 +35,7 @@ const catalog={
   evidenceNotice:'Աղբյուրի տեղեկությունները պահպանվում են բնագրի լեզվով։'
  },
  en:{
+  dnb:'German National Library',ndl:'National Diet Library of Japan',openlibrary:'Open Library',inspectArchive:'Inspect Internet Archive files',archiveRestricted:'Access restricted; no files added.',
   taskList:'Task list',rights:'Rights and licence review',rightsIneligible:'File does not meet approval requirements. Download is blocked.',
   pageTitle:'RetroPhone — Research Library',heading:'Research Library',subtitle:'RetroPhone Armenia · local laboratory',preview:'PREVIEW',language:'Interface language',
   libraryStatus:'Library status',documents:'Documents',chunks:'Text passages',pending:'Awaiting review',ready:'Ready to download',

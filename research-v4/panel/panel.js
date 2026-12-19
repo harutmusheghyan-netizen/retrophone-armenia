@@ -2,7 +2,7 @@ import {localeOf,translate,number,translateError} from './i18n.mjs';
 const $=id=>document.getElementById(id),status=$('status'),langSelect=$('language');
 const states=new Set(['pending_review','ready','running','retry','indexed','needs_ocr','blocked','failed']);
 const fieldNames=new Set(['battery_capacity_mah','battery_voltage_v','weight_g','display_diagonal_in','internal_storage']);
-const providerNames=new Set(['loc','crossref','gallica','europeana']);
+const providerNames=new Set(['loc','crossref','gallica','europeana','dnb','ndl','openlibrary']);
 let lang='ru';
 try{lang=localeOf(localStorage.getItem('retrophone.researchLibrary.language'));}catch{}
 const t=(key,values)=>translate(lang,key,values),n=value=>number(lang,value);
@@ -64,6 +64,11 @@ function drawDiscovery(){
   $('discovery').replaceChildren(el('p',t('filesFound',{count:n(d.count)})));
  }else render($('discovery'),d.candidates,(row,x)=>{
   row.append(el('h3',x.title),el('span',provider(x.provider,x.sourceName)+' · '+t('metadataOnly'),'tag'),el('p',x.rightsMetadata.join('; ')||t('rightsUnknown'),'muted'),link(x.url));
+  for(const id of x.archiveIds??[]){
+   const b=el('button',t('inspectArchive')+' · '+id,'secondary');
+   b.addEventListener('click',()=>action(async()=>{const data=await api('/api/archive-inspect',{id});await refresh();row.append(el('p',data.status==='restricted'?t('archiveRestricted'):t('filesFound',{count:n(data.candidates.length)}),'muted'));}));
+   row.append(b);
+  }
  });
  if(d.errors?.length)$('discovery').append(el('p',t('sourcesUnavailable',{sources:d.errors.map(x=>provider(x.provider,x.id)).join(', ')}),'muted'));
 }

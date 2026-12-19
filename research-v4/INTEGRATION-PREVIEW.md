@@ -17,8 +17,11 @@ The original library discovery (Internet Archive, Open Library, Google Books) re
 - Crossref: https://www.crossref.org/documentation/retrieve-metadata/rest-api/
 - French Gallica SRU: https://api.bnf.fr/index.php/fr/demarrer-avec-les-api-gallica
 - Europeana Search: https://europeana.atlassian.net/wiki/spaces/EF/pages/2385739812 (requires an explicitly provided key; disabled by default).
+- German National Library (DNB), MARC21 SRU: https://blog.dnb.de/neu-im-dnblab-tool-zur-sru-schnittstellenabfrage-und-mehr/
+- National Diet Library of Japan, OpenSearch: https://ndlsearch.ndl.go.jp/en/help/api/specifications
+- Open Library Search: https://openlibrary.org/dev/docs/api/search
 
-All return metadata candidates only, not downloadable or approved documents. Requests are bounded, no redirects, no paid keys by default. Gallica's local UTF-8 XML worker rejects DTDs and entities. No live provider requests were executed; mocked fixtures test parsing and errors. German DNB, Chinese/Korean archives and manufacturer archives are planned, not connected.
+Seven configurable metadata adapters, six enabled by default. No downloading or rights approval from search metadata. Each explicitly initiated search sends one bounded request per selected provider in parallel; redirects are rejected, XML DTD/entity declarations are blocked and no paid keys are used by default. Open Library requests are limited to at most one per second per process; no bulk harvesting or scheduled polling. Only public-access hints with validated Internet Archive identifiers expose an operator button to inspect the exact item. The server rereads Archive metadata, queues eligible/listed files for review, and does not download or authorize them. Existing file-level approval, licensing, digest and pre-download metadata validation remain mandatory. Restricted items add no jobs. DNB, NDL and Open Library response parsing and the queue bridge were tested with fixtures, not live APIs. Chinese/Korean and manufacturer archives remain planned.
 
 ## Supabase (separate Preview only)
 

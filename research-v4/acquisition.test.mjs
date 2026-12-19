@@ -7,7 +7,7 @@ import {tmpdir} from 'node:os';
 import {inspectArchiveItem,discoverArchiveBooks,recognizedLicense,downloadReviewedArchive} from './archive-acquisition.mjs';
 import {openArchiveQueue} from './archive-queue.mjs';
 import {openLibraryStore} from './local-library-store.mjs';
-import {discoverIntoQueue,runAcquisitionBatch} from './acquisition-worker.mjs';
+import {discoverIntoQueue,inspectIntoQueue,runAcquisitionBatch} from './acquisition-worker.mjs';
 const bytes=Buffer.from('Nokia sample documentation\nBattery capacity: 123 mAh');
 const digest=createHash('sha1').update(bytes).digest('hex');
 const license='https://creativecommons.org/licenses/by/4.0/';
@@ -137,4 +137,18 @@ test('MCP queue status exposes counts only, no caller-controlled approval',()=>t
   assert.deepEqual(result,{queue:{pending_review:1},publicationAllowed:false});
   await assert.rejects(handler({approve:c.key}),/Invalid/);
  }finally{queue.close();}
+}));
+
+test('exact archive ID bridge only inspects metadata, requires review and rejects restricted items',()=>temp(async(q,l)=>{
+ const f=fake(),queue=openArchiveQueue(q),library=openLibraryStore(l);
+ try{
+  const result=await inspectIntoQueue(queue,'manual',{fetcher:f.fetcher});
+  assert.equal(result.candidates.length,1);assert.equal(queue.stats().pending_review,1);assert.equal(f.requests,1);assert.equal(f.downloads,0);
+  assert.equal((await runAcquisitionBatch(queue,library,{fetcher:f.fetcher})).outcomes.length,0);
+  await inspectIntoQueue(queue,'manual',{fetcher:f.fetcher});assert.equal(queue.stats().pending_review,1);
+  const meta=metadata();meta.metadata['access-restricted-item']='true';
+  const restricted=await inspectIntoQueue(queue,'manual',{fetcher:fake({meta}).fetcher});
+  assert.equal(restricted.status,'restricted');assert.deepEqual(restricted.queued,[]);
+  await assert.rejects(inspectIntoQueue(queue,'../bad',{fetcher:f.fetcher}),/Invalid archive item/);
+ }finally{queue.close();library.close();}
 }));

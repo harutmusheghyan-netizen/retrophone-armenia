@@ -1,8 +1,12 @@
 // Explicitly invoked local worker. All approvals are per exact metadata revision.
-import {discoverArchiveBooks,revalidateArchiveCandidate,downloadReviewedArchive} from './archive-acquisition.mjs';
+import {discoverArchiveBooks,inspectArchiveItem,revalidateArchiveCandidate,downloadReviewedArchive} from './archive-acquisition.mjs';
 import {indexApprovedBytes} from './persistent-reader.mjs';
 export async function discoverIntoQueue(queue,query,options={}){
  const result=await discoverArchiveBooks(query,options);
+ return {...result,queued:result.candidates.map(c=>queue.enqueue(c))};
+}
+export async function inspectIntoQueue(queue,id,options={}){
+ const result=await inspectArchiveItem(id,options);
  return {...result,queued:result.candidates.map(c=>queue.enqueue(c))};
 }
 export async function runAcquisitionBatch(queue,library,{fetcher=fetch,maxJobs=2,ocr=false,encoding='utf-8',index=indexApprovedBytes}={}){

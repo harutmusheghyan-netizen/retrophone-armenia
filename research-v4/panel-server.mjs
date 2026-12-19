@@ -5,7 +5,7 @@ import {openLibraryStore} from './local-library-store.mjs';
 import {openArchiveQueue} from './archive-queue.mjs';
 import {semanticSearch} from './semantic-search.mjs';
 import {discoverInternational,internationalSourceCatalog} from './international-discovery.mjs';
-import {discoverIntoQueue,runAcquisitionBatch} from './acquisition-worker.mjs';
+import {discoverIntoQueue,inspectIntoQueue,runAcquisitionBatch} from './acquisition-worker.mjs';
 import {researchSpecificationReport} from './evidence-report.mjs';
 const assets={'/':['index.html','text/html; charset=utf-8'],'/panel.css':['panel.css','text/css; charset=utf-8'],'/panel.js':['panel.js','text/javascript; charset=utf-8'],'/i18n.mjs':['i18n.mjs','text/javascript; charset=utf-8']};
 const security={'cache-control':'no-store','x-content-type-options':'nosniff','x-frame-options':'DENY','content-security-policy':"default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",'referrer-policy':'no-referrer'};
@@ -15,7 +15,7 @@ async function body(req){
  for await(const chunk of req){size+=chunk.length;if(size>16000)throw Error('Request too large');chunks.push(chunk);}
  return JSON.parse(Buffer.concat(chunks).toString('utf8'));
 }
-export function createLibraryPanel({library,queue,token,port=8765,discover=discoverInternational,archiveDiscover=discoverIntoQueue,runBatch=runAcquisitionBatch}={}){
+export function createLibraryPanel({library,queue,token,port=8765,discover=discoverInternational,archiveDiscover=discoverIntoQueue,archiveInspect=inspectIntoQueue,runBatch=runAcquisitionBatch}={}){
  if(!library||!queue||typeof token!=='string'||token.length<24||!Number.isInteger(port)||port<1024||port>65535)throw Error('Private panel requires a strong operator token and local stores');
  const host='127.0.0.1:'+port,origin='http://'+host,expected=Buffer.from('Basic '+Buffer.from('operator:'+token).toString('base64'));
  let busy=false;
@@ -41,6 +41,7 @@ export function createLibraryPanel({library,queue,token,port=8765,discover=disco
    try{
     if(path==='/api/discover')return json(res,200,await discover(args.query));
     if(path==='/api/archive-discover')return json(res,200,await archiveDiscover(queue,args.query));
+    if(path==='/api/archive-inspect')return json(res,200,await archiveInspect(queue,args.id));
     if(path==='/api/approve'){
      const job=queue.approve(args.key,args.fingerprint,args.note);
      return json(res,200,{key:job.key,state:job.state});

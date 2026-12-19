@@ -95,3 +95,41 @@ test('local panel serves assets, requires auth, prevents cross-origin mutation, 
   assert.deepEqual(await ok.json(),{results:[]});
  }finally{await new Promise(r=>server.close(r));}
 });
+
+test('new DNB, NDL and Open Library adapters parse bounded metadata without granting rights',async()=>{
+ const calls=[];
+ const data=await discoverInternational('Siemens "manual" 日本',{providers:['dnb','ndl','openlibrary'],fetcher:async(u,options)=>{
+  calls.push(u.hostname);assert.equal(options.redirect,'error');
+  if(u.hostname==='services.dnb.de'){
+   assert.equal(u.searchParams.get('recordSchema'),'MARC21-xml');
+   assert.equal(u.searchParams.get('query'),'tit all "Siemens  manual  日本"');
+   return new Response('<searchRetrieveResponse xmlns="http://www.loc.gov/zing/srw/"><records><record><recordData><record xmlns="http://www.loc.gov/MARC21/slim"><controlfield tag="001">123456789X</controlfield><datafield tag="245"><subfield code="a">Handbuch</subfield><subfield code="b">Siemens</subfield></datafield></record></recordData></record></records></searchRetrieveResponse>');
+  }
+  if(u.hostname==='ndlsearch.ndl.go.jp'){
+   assert.equal(u.searchParams.get('title'),'Siemens "manual" 日本');
+   return new Response('<rss version="2.0"><channel><item><title>携帯電話</title><link>https://ndlsearch.ndl.go.jp/books/R100000002-I123</link></item><item><title>bad</title><link>https://attacker.example/</link></item></channel></rss>');
+  }
+  return Response.json({docs:[{key:'/works/OL123W',title:'Manual',ebook_access:'public',ia:['manual','../bad','manual']},{key:'/works/OL124W',title:'Borrow only',ebook_access:'borrowable',ia:['restricted']},{key:'//evil.test/',title:'Bad'}]});
+ }});
+ assert.equal(calls.length,3);assert.equal(data.errors.length,0);assert.equal(data.candidates.length,4);
+ assert.equal(data.candidates[0].url,'https://d-nb.info/123456789X');
+ assert.equal(data.candidates[1].title,'携帯電話');
+ assert.deepEqual(data.candidates[2].archiveIds,['manual']);
+ assert.equal(data.candidates[3].archiveIds,undefined);
+ assert.ok(data.candidates.every(x=>x.status==='metadata_only'&&!x.downloadApproved));
+});
+test('new XML adapters reject DTD declarations; healthy provider still returns data',async()=>{
+ const r=await discoverInternational('manual',{providers:['dnb','ndl','openlibrary'],fetcher:async u=>u.hostname==='openlibrary.org'?Response.json({docs:[{key:'/works/OL1W',title:'Manual'}]}):new Response('<!DOCTYPE rss [<!ENTITY x SYSTEM "file:///etc/passwd">]><rss>&x;</rss>')});
+ assert.equal(r.errors.length,2);assert.equal(r.candidates.length,1);
+});
+test('archive inspection endpoint is authenticated and origin-gated',async()=>{
+ const port=await freePort(),token='strong-local-fixture-token-12345',origin='http://127.0.0.1:'+port;
+ const queue={list:()=>[],stats:()=>({})};let calls=0;
+ const server=createLibraryPanel({library:{stats:()=>({}),search:()=>[]},queue,token,port,archiveInspect:async(q,id)=>{assert.equal(q,queue);assert.equal(id,'manual');calls++;return {status:'restricted',candidates:[]};}});
+ server.listen(port,'127.0.0.1');await once(server,'listening');
+ try{
+  const req=(auth,from)=>fetch(origin+'/api/archive-inspect',{method:'POST',headers:{...(auth?{authorization:'Basic '+Buffer.from('operator:'+token).toString('base64')}:{}),origin:from,'x-library-ui':'1','content-type':'application/json'},body:JSON.stringify({id:'manual'})});
+  assert.equal((await req(false,origin)).status,401);assert.equal((await req(true,'https://bad.example')).status,403);assert.equal(calls,0);
+  const ok=await req(true,origin);assert.equal(ok.status,200);assert.equal((await ok.json()).status,'restricted');assert.equal(calls,1);
+ }finally{await new Promise(r=>server.close(r));}
+});
