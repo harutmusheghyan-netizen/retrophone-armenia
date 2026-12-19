@@ -3,14 +3,44 @@
   "mode": "preview_only",
   "provider": "ChatGPT",
   "source": "public news API",
-  "total": 71,
+  "total": 74,
   "counts": {
-    "missing": 12,
+    "missing": 15,
     "replace": 47,
     "review": 0,
     "complete": 12
   },
   "jobs": [
+    {
+      "id": 88,
+      "slug": "xiaomi-redmi-pad-3-dec-2026",
+      "state": "missing",
+      "title_ru": "Xiaomi выпустила планшет Redmi Pad 3 с батареей 10 000 мА·ч",
+      "title_hy": "Xiaomi-ն թողարկել է 10 000 մԱժ մարտկոցով Redmi Pad 3 պլանշետը",
+      "title_en": "Xiaomi launches Redmi Pad 3 with 10,000 mAh battery",
+      "expected_old_url": null,
+      "stage": "awaiting_generation"
+    },
+    {
+      "id": 87,
+      "slug": "att-open-ran-70-dec-2026",
+      "state": "missing",
+      "title_ru": "AT&T достигла цели по модернизации мобильной сети Open RAN",
+      "title_hy": "AT&T-ն հասել է Open RAN բջջային ցանցի արդիականացման նպատակին",
+      "title_en": "AT&T reaches its Open RAN network milestone",
+      "expected_old_url": null,
+      "stage": "awaiting_generation"
+    },
+    {
+      "id": 86,
+      "slug": "anthropic-pretraining-safeguards-dec-2026",
+      "state": "missing",
+      "title_ru": "Anthropic ограничит исследования предобучения в следующей модели Opus",
+      "title_hy": "Anthropic-ը կսահմանափակի նախնական ուսուցման հետազոտությունները հաջորդ Opus մոդելում",
+      "title_en": "Anthropic plans pretraining research restrictions for next Opus",
+      "expected_old_url": null,
+      "stage": "awaiting_generation"
+    },
     {
       "id": 85,
       "slug": "lg-quad-color-micro-rgb-mrgb99-dec-2026",
