@@ -1,11 +1,13 @@
 // Offline worker only. Install Python 3, Poppler and DjVuLibre locally.
 // Run native parsers as a low-privilege account in a restricted worker, not in production.
+import {createHash} from 'node:crypto';
 import {execFile} from 'node:child_process';
 import {promisify} from 'node:util';
 import {mkdtemp,writeFile,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {validateOcrOptions,recognizePdfPage} from './ocr.mjs';
 const exec=promisify(execFile);
 const XML=fileURLToPath(new URL('./ebook-xml.py',import.meta.url));
 export const maxDocumentBytes=25_000_000;
@@ -21,8 +23,9 @@ async function command(tool,args){
  try{return (await exec(tool,args,{timeout:30000,maxBuffer:16_000_000,encoding:'utf8',killSignal:'SIGKILL'})).stdout;}
  catch(e){if(e.code==='ENOENT')throw Error('Parser unavailable: '+tool);throw Error('Extraction failed: '+tool);}
 }
-export async function extractDocument(bytes,format,{approved=false,run=command}={}){
+export async function extractDocument(bytes,format,{approved=false,run=command,ocr=false}={}){
  if(approved!==true)throw Error('Access and rights review required');
+ const ocrOptions=validateOcrOptions(ocr);
  format=String(format).toLowerCase();
  if(!accepted.has(format))throw Error('Unsupported format');
  if(!(bytes instanceof Uint8Array)||!bytes.length||bytes.length>maxDocumentBytes)throw Error('Invalid document size');
@@ -42,9 +45,28 @@ export async function extractDocument(bytes,format,{approved=false,run=command}=
    sections=pages.map((text,i)=>({text:text.trim(),locator:format==='pdf'||pages.length>1?{type:'page',number:i+1}:{type:'document',number:1}}));
   }
   if(!Array.isArray(sections)||sections.length>2000||sections.some(s=>typeof s.text!=='string'||!s.locator))throw Error('Invalid extraction');
+  // Blank pages in a mixed PDF are OCR candidates; nonempty text is never overwritten.
+  const ocrReport={requested:!!ocrOptions,attempted:0,recognized:0,unresolved:[],errors:[]};
+  if(format==='pdf'){
+   for(const section of sections){
+    if(section.text.trim())continue;
+    const page=section.locator.number;
+    if(!ocrOptions||page<ocrOptions.fromPage||ocrReport.attempted>=ocrOptions.maxPages){ocrReport.unresolved.push(page);continue;}
+    ocrReport.attempted++;
+    try{
+     const result=await recognizePdfPage({file,dir,page,languages:ocrOptions.languages,run});
+     if(result.text.trim()){
+      Object.assign(section,result,{extractionMethod:'ocr',ocrLanguages:ocrOptions.languages});
+      ocrReport.recognized++;
+     }else ocrReport.unresolved.push(page);
+    }catch(e){ocrReport.unresolved.push(page);ocrReport.errors.push({page,error:String(e.message??e)});}
+   }
+  }else if(format==='djvu'&&ocrOptions){
+   ocrReport.errors.push({error:'DJVU OCR not implemented; native text extraction only'});
+  }
   const count=sections.reduce((n,s)=>n+Array.from(s.text).length,0);
   if(count>MAX_TEXT)throw Error('Extracted text limit exceeded');
   const readable=sections.filter(s=>s.text.trim());
-  return {format,sections:readable,status:readable.length?'unverified_document_text':'needs_ocr'};
+  return {format,contentSha256:createHash('sha256').update(data).digest('hex'),sections:readable,status:readable.length?'unverified_document_text':'needs_ocr',ocrReport};
  }finally{await rm(dir,{recursive:true,force:true});}
 }

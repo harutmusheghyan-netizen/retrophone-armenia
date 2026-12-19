@@ -1,5 +1,5 @@
 import {extractDocument,maxDocumentBytes} from './document-reader.mjs';
-export async function readArchiveDocument(id,name,{approved=false,fetcher=fetch,extract=extractDocument}={}){
+export async function readArchiveDocument(id,name,{approved=false,fetcher=fetch,extract=extractDocument,ocr=false}={}){
  if(approved!==true)throw Error('Access and rights review required');
  if(typeof id!=='string'||!/^[A-Za-z0-9_-][A-Za-z0-9_.-]{0,149}$/.test(id)||typeof name!=='string'||name.length>240||!/^[-\p{L}\p{M}\p{N}_ .()]+\.(pdf|djvu|epub|fb2)$/iu.test(name))throw Error('Unsupported identifier or format');
  const source='https://archive.org/download/'+encodeURIComponent(id)+'/'+encodeURIComponent(name);
@@ -18,7 +18,7 @@ export async function readArchiveDocument(id,name,{approved=false,fetcher=fetch,
   try{while(true){const {done,value}=await reader.read();if(done)break;total+=value.byteLength;if(total>maxDocumentBytes)throw Error('Document too large');buffers.push(value);}}
   finally{await reader.cancel().catch(()=>{});}
   const format=name.split('.').pop().toLowerCase();
-  return {...await extract(Buffer.concat(buffers),format,{approved:true}),source,bytes:total};
+  return {...await extract(Buffer.concat(buffers),format,{approved:true,ocr}),source,bytes:total};
  }
  throw Error('Too many redirects');
 }

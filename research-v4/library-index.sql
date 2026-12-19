@@ -23,3 +23,8 @@ revoke all on all tables in schema research_library from public, anon, authentic
 -- Optional provenance fields for section/page-aware indexing; compatible with existing rows.
 alter table research_library.chunks add column if not exists locator jsonb;
 alter table research_library.chunks add column if not exists section_offset integer check(section_offset >= 0);
+
+-- Optional OCR provenance for the isolated research library, never applied automatically.
+alter table research_library.chunks add column if not exists extraction_method text check(extraction_method in ('ocr','native'));
+alter table research_library.chunks add column if not exists ocr_confidence numeric check(ocr_confidence between 0 and 100);
+alter table research_library.chunks add column if not exists ocr_languages text;
