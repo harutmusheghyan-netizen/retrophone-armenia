@@ -12,7 +12,7 @@
 
 **Четыре показателя:** документы, текстовые фрагменты, ожидают проверки, готовы к загрузке. Значения берутся из фактического локального хранилища; при отсутствии ответа отображается «—».
 
-Общие зависимости: постоянная изолированная база знаний Supabase, подключение к действующему MCP в Preview, испытание интерфейса на телефоне и реальной коллекции. В Production ничего не развёртывать, Эталон №4 не менять, платные сервисы не подключать. Миграция и живое подключение MCP пока не подтверждены.
+Общие зависимости: постоянная изолированная база знаний Supabase, подключение к действующему MCP в Preview, испытание интерфейса на телефоне и реальной коллекции. В Production ничего не развёртывать, Эталон №4 не менять, платные сервисы не подключать. Подготовлены проверяемый пакетный перенос индексированных записей в Preview и адаптер MCP только для чтения; миграция и живое подключение MCP пока не подтверждены.
 
 ## Հայերեն
 
@@ -26,7 +26,7 @@ Preview վահանակի համաձայնեցված կառուցվածքի հի�
 
 **Չորս ցուցանիշ**՝ փաստաթղթեր, տեքստային հատվածներ, սպասում են ստուգման, պատրաստ են ներբեռնման։ Արժեքները ստացվում են իրական տեղային պահոցից, իսկ պատասխանի բացակայության դեպքում ցուցադրվում է «—»։
 
-Ընդհանուր կախվածություններ՝ Supabase-ի մշտական մեկուսացված գիտելիքների բազա, գործող MCP-ին միացում Preview-ում, հեռախոսով և իրական հավաքածուով փորձարկում։ Production-ը և Էտալոն №4-ը չփոխել, վճարովի ծառայություններ չմիացնել։ Միգրացիան և MCP-ի իրական միացումը դեռ հաստատված չեն։
+Ընդհանուր կախվածություններ՝ Supabase-ի մշտական մեկուսացված գիտելիքների բազա, գործող MCP-ին միացում Preview-ում, հեռախոսով և իրական հավաքածուով փորձարկում։ Production-ը և Էտալոն №4-ը չփոխել, վճարովի ծառայություններ չմիացնել։ Պատրաստվել են Preview-ում ինդեքսավորված գրառումների ստուգվող խմբային փոխանցումը և միայն ընթերցման MCP ադապտերը։ Միգրացիան և MCP-ի իրական միացումը դեռ հաստատված չեն։
 
 ## English
 
@@ -40,4 +40,4 @@ Main task list matching the agreed Preview panel. Completion means verified oper
 
 **Four metrics:** documents, text passages, awaiting review, ready to download. Values come from the actual local store; unavailable responses show “—”.
 
-Shared dependencies: isolated persistent Supabase knowledge base, integration with the existing MCP in Preview, mobile and real-corpus tests. Do not modify Production or Reference №4; do not introduce paid services. Migration and live MCP integration are not yet confirmed.
+Shared dependencies: isolated persistent Supabase knowledge base, integration with the existing MCP in Preview, mobile and real-corpus tests. Do not modify Production or Reference №4; do not introduce paid services. Verified batch transfer to Preview and a read-only MCP adapter are prepared; migration and live MCP integration are not yet confirmed.
