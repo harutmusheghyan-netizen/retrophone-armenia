@@ -30,6 +30,13 @@ async function action(fn){if(running)return;setBusy(true);setMessage({key:'worki
 function drawStatus(){
  const d=model.status;if(!d)return;
  $('documents').textContent=n(d.library.documents);$('chunks').textContent=n(d.library.chunks);$('pending').textContent=n(d.queue.pending_review??0);$('ready').textContent=n(d.queue.ready??0);
+ const caps=d.capabilities,capNodes=[];
+ if(caps){
+  if(caps.release)capNodes.push(el('span',String(caps.release)));
+  for(const fmt of ['pdf','djvu','epub','fb2','txt'])capNodes.push(el('span',fmt.toUpperCase()+' · '+t(caps.formats?.[fmt]?'availableLocal':'missingLocal')));
+  for(const [key,lang] of [['eng','en'],['rus','ru'],['hye','hy']])capNodes.push(el('span','OCR '+lang.toUpperCase()+' · '+t(caps.ocr?.pdf&&caps.ocr.languages?.includes(key)?'availableLocal':'missingLocal')));
+ }else capNodes.push(el('span',t('runtimeUnknown')));
+ $('capabilities').replaceChildren(...capNodes);
  $('sources').replaceChildren(...d.sources.map(s=>el('span',provider(s.id,s.name)+' · '+t(s.keyRequired?'keyRequired':'metadata'))));
  render($('manual-sources'),d.manualSources??[],(row,s)=>{
   row.append(el('h3',provider(s.id,s.name)),el('p',t('manualOnly'),'muted'),link(s.url));

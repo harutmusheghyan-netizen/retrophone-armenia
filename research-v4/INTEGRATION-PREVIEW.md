@@ -8,6 +8,8 @@
 
 [Verified Preview sync and MCP host adapter](PREVIEW-SYNC.md)
 
+[Beta 1 local launcher and diagnostics](BETA-1.md)
+
 ## Status and safety gates
 
 Development branch only. Active Supabase project `aikxbgixitaaatkmcols` is explicitly rejected by the PostgreSQL adapter. On December 20, 2026 the connected account listed only this active project; two other projects were inactive. No cloud project, branch, paid API, migration, deployment or schedule was created. Use a separately verified, explicitly authorized Preview project within the user's existing cost constraints. Do not reactivate unrelated projects or modify the catalog.

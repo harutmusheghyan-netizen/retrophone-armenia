@@ -3,6 +3,7 @@
 export const languages=Object.freeze(['ru','hy','en']);
 const catalog={
  ru:{
+  runtimeCapabilities:'Доступность локальных парсеров',runtimeNotice:'Наличие инструмента не означает проверку всех документов.',availableLocal:'Доступен',missingLocal:'Не установлен',runtimeUnknown:'Диагностика не выполнена',
   smg:'Группа музеев науки (Великобритания)',nlk:'Национальная библиотека Кореи',nlc:'Национальная библиотека Китая',nlkPortal:'Корейская национальная библиография',nokiaDesign:'Архив дизайна Nokia / Университет Аалто',siemensHistory:'История Siemens',samsungManuals:'Руководства Samsung',sonyManuals:'Руководства Sony',huaweiManuals:'Руководства Huawei',mobileMuseum:'Музей мобильных телефонов',manualDirectory:'Архивы и руководства: ручной просмотр',manualNotice:'Ссылки на официальные каталоги. Автоматическая загрузка не выполняется.',manualOnly:'Ручной просмотр',
   dnb:'Немецкая национальная библиотека',ndl:'Национальная парламентская библиотека Японии',openlibrary:'Open Library',inspectArchive:'Проверить файлы Internet Archive',archiveRestricted:'Доступ ограничен; файлы не добавлены.',
   taskList:'Список задач',rights:'Проверка прав и лицензий',rightsIneligible:'Файл не соответствует условиям одобрения. Загрузка заблокирована.',
@@ -20,6 +21,7 @@ const catalog={
   evidenceNotice:'Сведения источника сохраняются на языке оригинала.'
  },
  hy:{
+  runtimeCapabilities:'Տեղային ընթերցիչների հասանելիություն',runtimeNotice:'Գործիքի առկայությունը չի նշանակում բոլոր փաստաթղթերի ստուգում։',availableLocal:'Հասանելի է',missingLocal:'Տեղադրված չէ',runtimeUnknown:'Ախտորոշում չի կատարվել',
   smg:'Գիտության թանգարանների խումբ (Մեծ Բրիտանիա)',nlk:'Կորեայի ազգային գրադարան',nlc:'Չինաստանի ազգային գրադարան',nlkPortal:'Կորեայի ազգային մատենագիտություն',nokiaDesign:'Nokia-ի դիզայնի արխիվ / Աալտոյի համալսարան',siemensHistory:'Siemens-ի պատմություն',samsungManuals:'Samsung-ի ձեռնարկներ',sonyManuals:'Sony-ի ձեռնարկներ',huaweiManuals:'Huawei-ի ձեռնարկներ',mobileMuseum:'Բջջային հեռախոսների թանգարան',manualDirectory:'Արխիվներ և ձեռնարկներ՝ ձեռքով դիտում',manualNotice:'Հղումներ պաշտոնական կատալոգներին։ Ավտոմատ ներբեռնում չի կատարվում։',manualOnly:'Ձեռքով դիտում',
   dnb:'Գերմանիայի ազգային գրադարան',ndl:'Ճապոնիայի ազգային խորհրդարանական գրադարան',openlibrary:'Open Library',inspectArchive:'Ստուգել Internet Archive-ի ֆայլերը',archiveRestricted:'Հասանելիությունը սահմանափակ է, ֆայլեր չեն ավելացվել։',
   taskList:'Առաջադրանքների ցանկ',rights:'Իրավունքների և լիցենզիաների ստուգում',rightsIneligible:'Ֆայլը չի համապատասխանում հաստատման պայմաններին։ Ներբեռնումն արգելափակված է։',
@@ -37,6 +39,7 @@ const catalog={
   evidenceNotice:'Աղբյուրի տեղեկությունները պահպանվում են բնագրի լեզվով։'
  },
  en:{
+  runtimeCapabilities:'Local parser availability',runtimeNotice:'An available tool does not mean every document has been verified.',availableLocal:'Available',missingLocal:'Not installed',runtimeUnknown:'Diagnostics not run',
   smg:'Science Museum Group',nlk:'National Library of Korea',nlc:'National Library of China',nlkPortal:'Korean national bibliography',nokiaDesign:'Nokia Design Archive / Aalto University',siemensHistory:'Siemens history',samsungManuals:'Samsung manuals',sonyManuals:'Sony manuals',huaweiManuals:'Huawei manuals',mobileMuseum:'Mobile Phone Museum',manualDirectory:'Archives and manuals: manual browsing',manualNotice:'Links to official catalogues. No automatic downloads.',manualOnly:'Manual browsing',
   dnb:'German National Library',ndl:'National Diet Library of Japan',openlibrary:'Open Library',inspectArchive:'Inspect Internet Archive files',archiveRestricted:'Access restricted; no files added.',
   taskList:'Task list',rights:'Rights and licence review',rightsIneligible:'File does not meet approval requirements. Download is blocked.',

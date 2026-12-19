@@ -52,7 +52,7 @@ class NodeMock {
 }
 test('locale switching updates live UI and keeps original source text and drafts without network calls',async()=>{
  const old={document:globalThis.document,localStorage:globalThis.localStorage,fetch:globalThis.fetch,FormData:globalThis.FormData};
- const ids=Object.fromEntries(['status','language','documents','chunks','pending','ready','sources','manual-sources','jobs','rights','results','discovery','evidence-results','refresh','search','discover','archive','run','evidence'].map(id=>[id,new NodeMock()]));
+ const ids=Object.fromEntries(['status','language','documents','chunks','pending','ready','sources','capabilities','manual-sources','jobs','rights','results','discovery','evidence-results','refresh','search','discover','archive','run','evidence'].map(id=>[id,new NodeMock()]));
  const heading=new NodeMock('h1');heading.dataset.i18n='heading';
  const field=new NodeMock('input');field.dataset.i18nPlaceholder='searchPlaceholder';field.dataset.i18nAria='searchLabel';field.value='Nokia 3310';
  const doc={documentElement:{lang:'ru'},title:'',getElementById:id=>ids[id],createElement:tag=>new NodeMock(tag),querySelectorAll:s=>s==='[data-i18n]'?[heading]:s==='[data-i18n-placeholder]'||s==='[data-i18n-aria]'?[field]:[]};
@@ -62,10 +62,10 @@ test('locale switching updates live UI and keeps original source text and drafts
  const job={key:'job',candidate:{fingerprint:'rev',title:'Manual original',name:'manual.txt',size:1024,license:null,metadataSource:'https://example.org/book',approvalEligible:true},state:'pending_review',error:'HTTP 429'};
  try{
   globalThis.document=doc;globalThis.localStorage={getItem:k=>prefs.get(k),setItem:(k,v)=>prefs.set(k,v)};globalThis.FormData=class{get(){return 'Nokia 3310';}};
-  globalThis.fetch=async path=>{calls.push(path);return {ok:true,status:200,json:async()=>path==='/api/status'?{library:{documents:2,chunks:5},queue:{pending_review:1},jobs:[job],sources:[{id:'loc',name:'Library of Congress'}],manualSources:[{id:'nokiaDesign',name:'Nokia Archive',url:'https://nokiadesignarchive.aalto.fi/about.html'}]}:path==='/api/search'?{results:[{title:'Original title',text:quote,locator:{type:'page',number:4},source:'https://example.org/book'}]}:{unreviewed:[],observedDifferences:[]}};};
+  globalThis.fetch=async path=>{calls.push(path);return {ok:true,status:200,json:async()=>path==='/api/status'?{library:{documents:2,chunks:5},queue:{pending_review:1},capabilities:{release:'4.0-beta.1',formats:{pdf:true,djvu:false},ocr:{pdf:true,languages:['eng']}},jobs:[job],sources:[{id:'loc',name:'Library of Congress'}],manualSources:[{id:'nokiaDesign',name:'Nokia Archive',url:'https://nokiadesignarchive.aalto.fi/about.html'}]}:path==='/api/search'?{results:[{title:'Original title',text:quote,locator:{type:'page',number:4},source:'https://example.org/book'}]}:{unreviewed:[],observedDifferences:[]}};};
   await import('./panel/panel.js?locale-fixture');
   await new Promise(r=>setImmediate(r));
-  assert.equal(doc.documentElement.lang,'hy');assert.equal(heading.textContent,messages.hy.heading);
+  assert.equal(doc.documentElement.lang,'hy');assert.equal(heading.textContent,messages.hy.heading);assert.ok(ids.capabilities.textContent.includes('DJVU · '+messages.hy.missingLocal));
   assert.match(ids.jobs.textContent,/Իրավունքների ստուգում/);assert.ok(ids['manual-sources'].textContent.includes(messages.hy.nokiaDesign));
   const findInput=node=>node.tag==='input'?node:node.children.map(findInput).find(Boolean);
   assert.equal(findInput(ids.jobs),undefined);
@@ -74,7 +74,7 @@ test('locale switching updates live UI and keeps original source text and drafts
   assert.ok(ids.results.textContent.includes(quote));assert.match(ids.results.textContent,/Էջ 4/);
   const before=calls.length;
   ids.language.value='en';ids.language.events.change();
-  assert.equal(calls.length,before);assert.ok(ids['manual-sources'].textContent.includes(messages.en.nokiaDesign));assert.equal(doc.documentElement.lang,'en');assert.equal(heading.textContent,messages.en.heading);
+  assert.equal(calls.length,before);assert.ok(ids.capabilities.textContent.includes('OCR EN · '+messages.en.availableLocal));assert.ok(ids['manual-sources'].textContent.includes(messages.en.nokiaDesign));assert.equal(doc.documentElement.lang,'en');assert.equal(heading.textContent,messages.en.heading);
   assert.match(ids.results.textContent,/Page 4/);assert.ok(ids.results.textContent.includes(quote));assert.match(ids.jobs.textContent,/Rights review/);
   note=findInput(ids.rights);assert.equal(note.value,'Reviewed rights specific file');
   assert.equal(field.value,'Nokia 3310');assert.equal(field.placeholder,messages.en.searchPlaceholder);

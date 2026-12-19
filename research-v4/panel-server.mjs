@@ -16,7 +16,7 @@ async function body(req){
  for await(const chunk of req){size+=chunk.length;if(size>16000)throw Error('Request too large');chunks.push(chunk);}
  return JSON.parse(Buffer.concat(chunks).toString('utf8'));
 }
-export function createLibraryPanel({library,queue,token,port=8765,discover=discoverInternational,archiveDiscover=discoverIntoQueue,archiveInspect=inspectIntoQueue,runBatch=runAcquisitionBatch}={}){
+export function createLibraryPanel({library,queue,token,port=8765,capabilities=null,discover=discoverInternational,archiveDiscover=discoverIntoQueue,archiveInspect=inspectIntoQueue,runBatch=runAcquisitionBatch}={}){
  if(!library||!queue||typeof token!=='string'||token.length<24||!Number.isInteger(port)||port<1024||port>65535)throw Error('Private panel requires a strong operator token and local stores');
  const host='127.0.0.1:'+port,origin='http://'+host,expected=Buffer.from('Basic '+Buffer.from('operator:'+token).toString('base64'));
  let busy=false;
@@ -31,7 +31,7 @@ export function createLibraryPanel({library,queue,token,port=8765,discover=disco
    }
    if(req.method==='GET'&&path==='/api/status'){
     const jobs=queue.list().map(j=>({key:j.key,candidate:j.candidate,state:j.state,attempts:j.attempts,error:j.error,result:j.result}));
-    return json(res,200,{library:await library.stats(),queue:queue.stats(),jobs,sources:internationalSourceCatalog,manualSources:manualSourceDirectory,busy});
+    return json(res,200,{library:await library.stats(),queue:queue.stats(),jobs,sources:internationalSourceCatalog,manualSources:manualSourceDirectory,capabilities,busy});
    }
    if(req.method!=='POST'||req.headers.origin!==origin||req.headers['x-library-ui']!=='1'||!/^application\/json(?:;|$)/.test(req.headers['content-type']??''))return json(res,403,{error:'Invalid request',code:'INVALID_REQUEST'});
    const args=await body(req);
