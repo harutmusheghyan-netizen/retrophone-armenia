@@ -47,6 +47,8 @@ node research-v4/panel-server.mjs "$HOME/research-library/library.sqlite" "$HOME
 
 Open http://127.0.0.1:8765 on that same device, using username operator and the local token. The UI intentionally binds to loopback, requires Basic authentication for all assets/API calls, rejects unexpected Host/Origin and cross-origin writes, and uses a restrictive CSP. It is not suitable for public HTTP hosting. It exposes actual store counts, search, source discovery, queue review/approval, a bounded worker run and unreviewed evidence reports. The source approval note must describe actual document-specific rights review. No live DB, network operations or browser credentials are wired in automatically. The interface is distinct from Etalon 4; integrating the panel with main admin authentication and making it remotely accessible requires a separately approved secure deployment.
 
+The panel supports RU, HY and EN through a language selector. The preference is retained in browser-local storage; switching language updates labels, queue states, error feedback and existing rendered results without repeating requests. Search inputs and approval-note drafts are retained. Original source titles, quotations, licence strings, and technical details are preserved verbatim to protect evidence provenance. Translation coverage, preference handling and locale switching are tested with a DOM double; actual cross-device rendering remains unverified.
+
 ## Verification
 
 `node --test research-v4/*.test.mjs` covers old modules, provider parsing, SQL adapter mocks, SDK-registration mock, authenticated localhost HTTP routes and origin restrictions. Real Postgres, live source connectivity, SDK transport and cross-device visual checks remain pending.

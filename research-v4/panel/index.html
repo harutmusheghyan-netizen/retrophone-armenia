@@ -1,9 +1,46 @@
-<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>RetroPhone Research Library</title><link rel="stylesheet" href="/panel.css"><script src="/panel.js" defer></script></head>
-<body><header><div class="mark">R<span>·</span>4</div><div><h1>Research Library</h1><p>RetroPhone Armenia · локальная лаборатория</p></div><span class="env">PREVIEW</span></header>
-<main><section class="metrics" aria-label="Состояние библиотеки">
-<div><span>Документы</span><strong id="documents">—</strong></div><div><span>Фрагменты</span><strong id="chunks">—</strong></div><div><span>Ожидают проверки</span><strong id="pending">—</strong></div><div><span>Готовы к загрузке</span><strong id="ready">—</strong></div></section>
-<section class="panel"><div class="sectionhead"><h2>Поиск в библиотеке</h2><button id="refresh" class="secondary">Обновить</button></div><form id="search"><input name="query" required maxlength="500" placeholder="Nokia 3310 аккумулятор" aria-label="Поисковый запрос"><button>Найти внутри книг</button></form><div id="results" class="results"></div></section>
-<section class="panel"><h2>Международные источники</h2><p class="muted">Метаданные не подтверждают право на загрузку документа.</p><form id="discover"><input name="query" required maxlength="200" placeholder="Siemens service manual" aria-label="Название книги"><button>Найти источники</button><button type="button" class="secondary" id="archive">Internet Archive</button></form><div class="sources" id="sources"></div><div id="discovery"></div></section>
-<section class="panel"><div class="sectionhead"><h2>Очередь библиотеки</h2><button id="run">Обработать одобренные</button></div><p class="muted">Перед одобрением проверьте доступ и права конкретного файла.</p><div id="jobs"></div></section>
-<section class="panel"><h2>Проверка характеристик</h2><form id="evidence"><input name="model" placeholder="Nokia 3310" maxlength="120" required aria-label="Модель"><button>Сравнить источники</button></form><div id="evidence-results"></div></section>
-<p id="status" role="status" aria-live="polite"></p></main></body></html>
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RetroPhone Research Library</title>
+<link rel="stylesheet" href="/panel.css"><script src="/panel.js" type="module"></script>
+</head>
+<body>
+<header>
+  <div class="mark" aria-hidden="true">R<span>·</span>4</div>
+  <div class="brand"><h1 data-i18n="heading">Исследовательская библиотека</h1><p data-i18n="subtitle">RetroPhone Armenia · локальная лаборатория</p></div>
+  <div class="header-tools"><span class="env" data-i18n="preview">ТЕСТОВАЯ ВЕРСИЯ</span>
+    <select id="language" data-i18n-aria="language" aria-label="Язык интерфейса">
+      <option value="ru" lang="ru">Русский</option><option value="hy" lang="hy">Հայերեն</option><option value="en" lang="en">English</option>
+    </select>
+  </div>
+</header>
+<main>
+<section class="metrics" aria-label="Состояние библиотеки" data-i18n-aria="libraryStatus">
+  <div><span data-i18n="documents">Документы</span><strong id="documents">—</strong></div>
+  <div><span data-i18n="chunks">Фрагменты</span><strong id="chunks">—</strong></div>
+  <div><span data-i18n="pending">Ожидают проверки</span><strong id="pending">—</strong></div>
+  <div><span data-i18n="ready">Готовы к загрузке</span><strong id="ready">—</strong></div>
+</section>
+<section class="panel">
+  <div class="sectionhead"><h2 data-i18n="search">Поиск в библиотеке</h2><button id="refresh" class="secondary" data-i18n="refresh">Обновить</button></div>
+  <form id="search"><input name="query" required maxlength="500" data-i18n-placeholder="searchPlaceholder" placeholder="Nokia 3310 аккумулятор" data-i18n-aria="searchLabel" aria-label="Поисковый запрос"><button data-i18n="searchButton">Найти внутри книг</button></form>
+  <p class="muted" data-i18n="evidenceNotice">Сведения источника сохраняются на языке оригинала.</p>
+  <div id="results" class="results"></div>
+</section>
+<section class="panel">
+  <h2 data-i18n="discovery">Международные источники</h2><p class="muted" data-i18n="rightsWarning">Метаданные не подтверждают право на загрузку документа.</p>
+  <form id="discover"><input name="query" required maxlength="200" data-i18n-placeholder="discoveryPlaceholder" placeholder="Siemens руководство по ремонту" data-i18n-aria="discoveryLabel" aria-label="Название книги или запрос"><button data-i18n="discoveryButton">Найти источники</button><button type="button" class="secondary" id="archive" data-i18n="archive">Internet Archive</button></form>
+  <div class="sources" id="sources"></div><div id="discovery"></div>
+</section>
+<section class="panel">
+  <div class="sectionhead"><h2 data-i18n="queue">Очередь библиотеки</h2><button id="run" data-i18n="run">Обработать одобренные</button></div>
+  <p class="muted" data-i18n="approvalWarning">Перед одобрением проверьте доступ и права конкретного файла.</p><div id="jobs"></div>
+</section>
+<section class="panel">
+  <h2 data-i18n="evidence">Проверка характеристик</h2>
+  <form id="evidence"><input name="model" placeholder="Nokia 3310" maxlength="120" required data-i18n-aria="modelLabel" aria-label="Модель"><button data-i18n="evidenceButton">Сравнить источники</button></form>
+  <div id="evidence-results"></div>
+</section>
+<p id="status" role="status" aria-live="polite"></p>
+</main></body></html>
