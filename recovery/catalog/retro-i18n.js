@@ -68,7 +68,7 @@ function translate(base,language) {
 }
 function translateNode(node){
  const parent=node.parentElement;
- if(!parent||["SCRIPT","STYLE","NOSCRIPT","TEXTAREA","CODE","PRE"].includes(parent.tagName)||parent.closest("#rp-languages"))return;
+ if(!parent||["SCRIPT","STYLE","NOSCRIPT","TEXTAREA","CODE","PRE"].includes(parent.tagName)||parent.closest("#rp-languages,[data-rp-live-spec]"))return;
  const value=node.nodeValue||"";
  if(!value.trim())return;
  let rec=tracked.get(node);
@@ -307,5 +307,131 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
    }catch(_){/* Preserve existing content on lookup failure. */}
    finished=true;paint();
  }catch(e){/* Leave original catalog unmodified if the enrichment source is unavailable. */}};
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',load,{once:true});else load();
+})();
+
+
+/* Live catalog specifications: exact published model, read-only, same Etalon 4 elements. */
+(function(){
+ "use strict";
+ const params=new URLSearchParams(location.search),brand=params.get('brand'),model=params.get('model');
+ if(!brand||!model)return;
+ const api='https://aikxbgixitaaatkmcols.supabase.co/rest/v1/';
+ const headers={apikey:"sb_publishable_PvxphKmdiZKPMGD0BbPBuw_nS2cKRJt",Accept:'application/json'};
+ const languages=['ru','hy','en'];
+ const fieldLabels={
+  network:['Связь / стандарты','Тип связи','Network / standards','Network','Կապ / ստանդարտներ','Կապի տեսակ'],
+  bands:['Стандарты 2G','2G standards','2G ստանդարտներ'],
+  sim:['Тип SIM','SIM type','SIM-ի տեսակ'],body:['Корпус','Body','Կորպուս'],
+  screen:['Дисплей','Экран','Display','Screen','Էկրան'],
+  dimensions:['Габариты','Размеры','Dimensions','Չափսեր','Չափեր'],
+  weight:['Вес','Weight','Քաշ'],camera:['Камера','Camera','Տեսախցիկ'],
+  memory:['Память','Memory','Հիշողություն'],memoryCard:['Карта памяти','Memory card','Հիշողության քարտ'],
+  battery:['Аккумулятор','Батарея','Battery','Մարտկոց'],os:['Операционная система','Operating system','Օպերացիոն համակարգ'],
+  bluetooth:['Bluetooth'],usb:['USB'],radio:['FM-радио','FM radio','FM-ռադիո','FM ռադիո'],
+  phonebook:['Телефонная книга','Phonebook','Հեռախոսագիրք']
+ };
+ const labelKeys=new Map(Object.entries(fieldLabels).flatMap(([key,labels])=>labels.map(label=>[label.toLocaleLowerCase(),key])));
+ const object=value=>value!==null&&typeof value==='object'&&!Array.isArray(value);
+ const field=(specs,key)=>{
+  if(!object(specs)||!Object.prototype.hasOwnProperty.call(specs,key))return null;
+  const value=specs[key];
+  if(typeof value!=='string'&&typeof value!=='number')return null;
+  const text=String(value).trim();
+  if(!text||/^(?:нет данных|нет подтверждённых данных|неизвестно|unknown|n\/a|no verified data|հաստատված տվյալներ չկան|անհայտ|[-—])$/i.test(text))return null;
+  return text.length<=500?text:null;
+ };
+ const get=async(table,filters)=>{
+  const u=new URL(api+table);
+  for(const [k,v] of Object.entries(filters))u.searchParams.set(k,v);
+  const r=await fetch(u,{headers,cache:'no-store'});
+  if(!r.ok)throw Error(table+' HTTP '+r.status);
+  const rows=await r.json();if(!Array.isArray(rows))throw Error('Unexpected data in '+table);return rows;
+ };
+ const rootForModel=()=>{
+  const root=document.querySelector('#app .rp-detail');
+  return root&&root.querySelector('h1')?.textContent.trim()===brand+' '+model?root:null;
+ };
+ const getLanguage=()=>{
+  const l=document.documentElement.getAttribute('data-retro-lang')||new URLSearchParams(location.search).get('lang');
+  return languages.includes(l)?l:'ru';
+ };
+ let canonical=null,translations={},sourceUrl=null;
+ const staticSpecs=()=>window.__retrophoneCatalog?.details?.[brand+'|'+model]||{};
+ function showValue(cell,key,language){
+  if(!cell||!key)return false;
+  // Main published specs are canonical. Never expose a stale translation for a missing fact.
+  const base=field(canonical,key);
+  const value=base===null?null:language==='ru'?base:field(translations[language],key);
+  if(value!==null){
+   cell.setAttribute('data-rp-live-spec',key);
+   if(cell.textContent!==value)cell.textContent=value;
+   return true;
+  }
+  // Restore original approved content on incomplete translations and language switches.
+  if(cell.hasAttribute('data-rp-live-spec')){
+   cell.removeAttribute('data-rp-live-spec');
+   cell.textContent=field(staticSpecs(),key)||'Нет подтверждённых данных';
+  }
+  return false;
+ }
+ function paint(){
+  const root=rootForModel();
+  if(!root||!canonical)return;
+  const lang=getLanguage();let applied=false;
+  for(const row of root.querySelectorAll('#rp-specs .rp-spec tr')){
+   const cells=row.cells;if(cells.length!==2)continue;
+   const key=labelKeys.get(cells[0].textContent.trim().toLocaleLowerCase())||cells[1].getAttribute('data-rp-live-spec');
+   if(showValue(cells[1],key,lang))applied=true;
+  }
+  for(const fact of root.querySelectorAll('.rp-facts .rp-fact')){
+   const label=fact.querySelector('span'),value=fact.querySelector('b');
+   if(label&&showValue(value,labelKeys.get(label.textContent.trim().toLocaleLowerCase())||value?.getAttribute('data-rp-live-spec'),lang))applied=true;
+  }
+  // Evidence stays inside the existing sources panel, no new section or styles.
+  const sourcePanel=root.querySelector('aside .rp-panel > p');
+  if(!sourcePanel)return;
+  const prior=sourcePanel.querySelector('[data-rp-live-sources]');
+  if(!applied){if(prior)prior.remove();return;}
+  const urls=new Set(),existing=new Set(Array.from(sourcePanel.querySelectorAll('a[href]')).filter(a=>!prior?.contains(a)).map(a=>a.href));
+  const candidates=[sourceUrl,canonical.source,...(typeof canonical.sourceNote==='string'?canonical.sourceNote.match(/https:\/\/[^\s<>"']+/g)||[]:[])];
+  for(const candidate of candidates){
+   if(typeof candidate!=='string')continue;
+   try{
+    const u=new URL(candidate.replace(/[;,.]+$/,''));
+    if(u.protocol==='https:'&&!u.username&&!u.password&&!existing.has(u.href))urls.add(u.href);
+   }catch(_){}
+  }
+  const desired=Array.from(urls).slice(0,12);
+  const previous=prior?Array.from(prior.querySelectorAll('a[href]'),a=>a.href):[];
+  if(desired.length===previous.length&&desired.every((href,i)=>href===previous[i]))return;
+  if(prior)prior.remove();if(!desired.length)return;
+  const group=document.createElement('span');group.setAttribute('data-rp-live-sources','');
+  for(const href of desired){
+   const link=document.createElement('a');link.className='rp-source-link';link.href=href;link.target='_blank';link.rel='noopener noreferrer';
+   link.textContent=new URL(href).hostname.replace(/^www\./,'');
+   group.append(document.createElement('br'),link);
+  }
+  sourcePanel.append(group);
+ }
+ async function load(){
+  if(!rootForModel())return;
+  try{
+   const brands=await get('brands',{select:'id,name,is_published',name:'eq.'+brand,is_published:'eq.true',limit:'2'});
+   if(brands.length!==1||brands[0].name!==brand||brands[0].is_published!==true)return;
+   const models=await get('phone_models',{select:'id,brand_id,model_name,is_published,specifications,source_url',brand_id:'eq.'+brands[0].id,model_name:'eq.'+model,is_published:'eq.true',limit:'2'});
+   if(models.length!==1||models[0].model_name!==model||String(models[0].brand_id)!==String(brands[0].id)||models[0].is_published!==true||!object(models[0].specifications))return;
+   const item=models[0];canonical=item.specifications;sourceUrl=item.source_url;
+   try{
+    const rows=await get('phone_model_translations',{select:'phone_model_id,language_code,specifications',phone_model_id:'eq.'+item.id,language_code:'in.(ru,hy,en)'});
+    for(const l of languages){
+     const matching=rows.filter(row=>String(row.phone_model_id)===String(item.id)&&row.language_code===l);
+     if(matching.length===1&&object(matching[0].specifications))translations[l]=matching[0].specifications;
+    }
+   }catch(_){/* Static fallback for missing translations; no machine translation of unverified data. */}
+   paint();
+  }catch(_){/* Existing static data remains if the API is unavailable or identity is ambiguous. */}
+ }
+ new MutationObserver(paint).observe(document.documentElement,{attributes:true,attributeFilter:['data-retro-lang']});
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',load,{once:true});else load();
 })();
