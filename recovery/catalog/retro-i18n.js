@@ -4,6 +4,7 @@ document.addEventListener('click',function(e){const b=e.target.closest&&e.target
 const ru="ru", codes=["ru","hy","en"];
 const dict={
 en:{
+"Стандарты 2G":"2G standards","FM-радио":"FM radio",
 "Аналоговая связь 1G; NMT/ETACS в зависимости от версии":"Analog 1G; NMT/ETACS depending on version","Монохромный LCD":"Monochrome LCD","Моноблок с внешней антенной":"Candybar with external antenna","Связь / стандарты":"Network / standards","Только изображение соответствующей модели; неподтверждённые фото не подставляются.":"Only images of the matching model; unverified photos are not substituted.","Фото 1":"Photo 1","Фото 2":"Photo 2","Для моделей без подтверждённых сведений можно проверить":"For models without verified information, consult","поиск в GSMArena":"GSMArena search","Результат поиска сам по себе не является подтверждением.":"A search result alone is not verification.","мобильной связи":"mobile communications",
 
 "Корпус":"Body","Тип связи":"Network","Год анонса":"Announcement year","Модель":"Model","Карта памяти":"Memory card","Тип SIM":"SIM type","Габариты":"Dimensions","Операционная система":"Operating system","Телефонная книга":"Phonebook","Нет":"No","Проверяем фотографию этой модели":"Checking the photograph of this model","Фото временно недоступно":"Photo temporarily unavailable","Посмотреть фотографии в архиве Wikimedia Commons":"Browse photographs in Wikimedia Commons","Расширенная страница":"Extended page","Характеристики ↓":"Specifications ↓",
@@ -20,6 +21,7 @@ en:{
 "Галерея":"Gallery","Характеристики":"Specifications","Выберите язык":"Choose language","Оригинал на русском":"Original in Russian","Связаться":"Contact","Коллекция легендарных телефонов":"Collection of legendary phones"
 },
 hy:{
+"Стандарты 2G":"2G ստանդարտներ","FM-радио":"FM ռադիո",
 "Аналоговая связь 1G; NMT/ETACS в зависимости от версии":"Անալոգային 1G կապ՝ NMT/ETACS՝ կախված տարբերակից","Монохромный LCD":"Միագույն LCD","Моноблок с внешней антенной":"Մոնոբլոկ՝ արտաքին ալեհավաքով","Связь / стандарты":"Կապ / ստանդարտներ","Только изображение соответствующей модели; неподтверждённые фото не подставляются.":"Միայն համապատասխան մոդելի պատկերներ. չհաստատված լուսանկարներ չեն օգտագործվում.","Фото 1":"Լուսանկար 1","Фото 2":"Լուսանկար 2","Для моделей без подтверждённых сведений можно проверить":"Չհաստատված տվյալներով մոդելների համար կարելի է ստուգել","поиск в GSMArena":"որոնումը GSMArena-ում","Результат поиска сам по себе не является подтверждением.":"Որոնման արդյունքն ինքնին հաստատում չէ։","мобильной связи":"բջջային կապի",
 
 "Корпус":"Կորպուս","Тип связи":"Կապի տեսակ","Год анонса":"Հայտարարման տարեթիվ","Модель":"Մոդել","Карта памяти":"Հիշողության քարտ","Тип SIM":"SIM-ի տեսակ","Габариты":"Չափսեր","Операционная система":"Օպերացիոն համակարգ","Телефонная книга":"Հեռախոսագիրք","Нет":"Չկա","Проверяем фотографию этой модели":"Ստուգվում է այս մոդելի լուսանկարը","Фото временно недоступно":"Լուսանկարը ժամանակավորապես անհասանելի է","Посмотреть фотографии в архиве Wikimedia Commons":"Դիտել լուսանկարները Wikimedia Commons արխիվում","Расширенная страница":"Ընդլայնված էջ","Характеристики ↓":"Բնութագրեր ↓",
@@ -55,6 +57,8 @@ function translate(base,language) {
  let v=core;
  v=v.replace(/^Все (\d+) моделей бренда сохранены в каталоге\.$/,(all,n)=>language==="hy"?"Ապրանքանիշի բոլոր "+n+" մոդելները պահպանված են կատալոգում։":"All "+n+" models of the brand are retained in the catalog.");
  v=v.replace(/^Ретро-телефоны\s+(.+)$/,(all,brand)=> language==="hy" ? "Ռետրո հեռախոսներ՝ "+brand : "Retro phones: "+brand);
+ v=v.replace(/^История мобильной связи\s*·\s*(.+)$/i,(all,brand)=>language==="hy"?"Բջջային կապի պատմություն · "+brand:"Mobile communications history · "+brand);
+ v=v.replace(/^Фото:\s*(.+)$/i,(all,credit)=>(language==="hy"?"Լուսանկար՝ ":"Photo: ")+credit);
  v=v.replace(/^История\s+(.+)$/,(all,brand)=>language==="hy" ? brand+"-ի պատմությունը" : brand+" history");
  v=v.replace(/^Другие модели\s+(.+)$/,(all,brand)=>language==="hy" ? brand+"-ի այլ մոդելներ" : "Other "+brand+" models");
  v=v.replace(/^Найти телефон среди\s+(\d+)\s+моделей$/,(all,n)=>language==="hy" ? "Գտնել հեռախոս՝ "+n+" մոդելների մեջ" : "Find a phone among "+n+" models");
