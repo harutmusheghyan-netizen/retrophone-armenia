@@ -37,14 +37,18 @@ function drawStatus(){
   const c=j.candidate;
   row.append(el('h3',c.title),el('p',c.name+' · '+n(Math.round(c.size/1024))+' '+t('kb'),'muted'),el('span',t(j.state==='ready'?'stateReady':states.has(j.state)?j.state:'unknownState'),'tag'),el('p',c.license??t('licenseUnknown'),'muted'),link(c.metadataSource));
   if(j.error)row.append(el('p',t('queueProblem'),'muted'),detail(String(j.error)));
-  if(c.approvalEligible&&['pending_review','blocked','failed'].includes(j.state)){
+ });
+ render($('rights'),d.jobs.filter(j=>['pending_review','blocked','failed'].includes(j.state)),(row,j)=>{
+  const c=j.candidate;
+  row.append(el('h3',c.title),el('p',c.name,'muted'),el('p',c.license??t('licenseUnknown'),'muted'),link(c.metadataSource));
+  if(c.approvalEligible){
    const form=el('form'),note=el('input'),button=el('button',t('approve'));
    note.required=true;note.minLength=10;note.maxLength=1000;note.placeholder=t('note');note.setAttribute('aria-label',t('note'));
    const previous=drafts.get(j.key);if(previous?.fingerprint===c.fingerprint)note.value=previous.value;
    note.addEventListener('input',()=>drafts.set(j.key,{fingerprint:c.fingerprint,value:note.value}));
    form.append(note,button);
    form.addEventListener('submit',e=>{e.preventDefault();action(async()=>{await api('/api/approve',{key:j.key,fingerprint:c.fingerprint,note:note.value});drafts.delete(j.key);await refresh();});});row.append(form);
-  }
+  }else row.append(el('p',t('rightsIneligible'),'muted'));
  });
 }
 function drawResults(){

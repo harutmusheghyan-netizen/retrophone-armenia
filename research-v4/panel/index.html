@@ -18,27 +18,38 @@
 <main>
 <section class="metrics" aria-label="Состояние библиотеки" data-i18n-aria="libraryStatus">
   <div><span data-i18n="documents">Документы</span><strong id="documents">—</strong></div>
-  <div><span data-i18n="chunks">Фрагменты</span><strong id="chunks">—</strong></div>
+  <div><span data-i18n="chunks">Текстовые фрагменты</span><strong id="chunks">—</strong></div>
   <div><span data-i18n="pending">Ожидают проверки</span><strong id="pending">—</strong></div>
   <div><span data-i18n="ready">Готовы к загрузке</span><strong id="ready">—</strong></div>
 </section>
-<section class="panel">
-  <div class="sectionhead"><h2 data-i18n="search">Поиск в библиотеке</h2><button id="refresh" class="secondary" data-i18n="refresh">Обновить</button></div>
+<nav class="task-list" data-i18n-aria="taskList" aria-label="Список задач">
+  <a href="#deep-search" data-i18n="search">Глубокий поиск</a>
+  <a href="#international-sources" data-i18n="discovery">Международные источники</a>
+  <a href="#book-queue" data-i18n="queue">Очередь загрузки книг</a>
+  <a href="#rights-review" data-i18n="rights">Проверка прав и лицензий</a>
+  <a href="#spec-comparison" data-i18n="evidence">Сравнение характеристик</a>
+</nav>
+<section class="panel" id="deep-search">
+  <div class="sectionhead"><h2 data-i18n="search">Глубокий поиск</h2><button id="refresh" class="secondary" data-i18n="refresh">Обновить</button></div>
   <form id="search"><input name="query" required maxlength="500" data-i18n-placeholder="searchPlaceholder" placeholder="Nokia 3310 аккумулятор" data-i18n-aria="searchLabel" aria-label="Поисковый запрос"><button data-i18n="searchButton">Найти внутри книг</button></form>
   <p class="muted" data-i18n="evidenceNotice">Сведения источника сохраняются на языке оригинала.</p>
   <div id="results" class="results"></div>
 </section>
-<section class="panel">
+<section class="panel" id="international-sources">
   <h2 data-i18n="discovery">Международные источники</h2><p class="muted" data-i18n="rightsWarning">Метаданные не подтверждают право на загрузку документа.</p>
   <form id="discover"><input name="query" required maxlength="200" data-i18n-placeholder="discoveryPlaceholder" placeholder="Siemens руководство по ремонту" data-i18n-aria="discoveryLabel" aria-label="Название книги или запрос"><button data-i18n="discoveryButton">Найти источники</button><button type="button" class="secondary" id="archive" data-i18n="archive">Internet Archive</button></form>
   <div class="sources" id="sources"></div><div id="discovery"></div>
 </section>
-<section class="panel">
-  <div class="sectionhead"><h2 data-i18n="queue">Очередь библиотеки</h2><button id="run" data-i18n="run">Обработать одобренные</button></div>
-  <p class="muted" data-i18n="approvalWarning">Перед одобрением проверьте доступ и права конкретного файла.</p><div id="jobs"></div>
+<section class="panel" id="book-queue">
+  <div class="sectionhead"><h2 data-i18n="queue">Очередь загрузки книг</h2><button id="run" data-i18n="run">Обработать одобренные</button></div>
+  <div id="jobs"></div>
 </section>
-<section class="panel">
-  <h2 data-i18n="evidence">Проверка характеристик</h2>
+<section class="panel" id="rights-review">
+  <h2 data-i18n="rights">Проверка прав и лицензий</h2>
+  <p class="muted" data-i18n="approvalWarning">Перед одобрением проверьте доступ и права конкретного файла.</p><div id="rights"></div>
+</section>
+<section class="panel" id="spec-comparison">
+  <h2 data-i18n="evidence">Сравнение характеристик</h2>
   <form id="evidence"><input name="model" placeholder="Nokia 3310" maxlength="120" required data-i18n-aria="modelLabel" aria-label="Модель"><button data-i18n="evidenceButton">Сравнить источники</button></form>
   <div id="evidence-results"></div>
 </section>

@@ -52,7 +52,7 @@ class NodeMock {
 }
 test('locale switching updates live UI and keeps original source text and drafts without network calls',async()=>{
  const old={document:globalThis.document,localStorage:globalThis.localStorage,fetch:globalThis.fetch,FormData:globalThis.FormData};
- const ids=Object.fromEntries(['status','language','documents','chunks','pending','ready','sources','jobs','results','discovery','evidence-results','refresh','search','discover','archive','run','evidence'].map(id=>[id,new NodeMock()]));
+ const ids=Object.fromEntries(['status','language','documents','chunks','pending','ready','sources','jobs','rights','results','discovery','evidence-results','refresh','search','discover','archive','run','evidence'].map(id=>[id,new NodeMock()]));
  const heading=new NodeMock('h1');heading.dataset.i18n='heading';
  const field=new NodeMock('input');field.dataset.i18nPlaceholder='searchPlaceholder';field.dataset.i18nAria='searchLabel';field.value='Nokia 3310';
  const doc={documentElement:{lang:'ru'},title:'',getElementById:id=>ids[id],createElement:tag=>new NodeMock(tag),querySelectorAll:s=>s==='[data-i18n]'?[heading]:s==='[data-i18n-placeholder]'||s==='[data-i18n-aria]'?[field]:[]};
@@ -68,18 +68,27 @@ test('locale switching updates live UI and keeps original source text and drafts
   assert.equal(doc.documentElement.lang,'hy');assert.equal(heading.textContent,messages.hy.heading);
   assert.match(ids.jobs.textContent,/Իրավունքների ստուգում/);
   const findInput=node=>node.tag==='input'?node:node.children.map(findInput).find(Boolean);
-  let note=findInput(ids.jobs);note.value='Reviewed rights specific file';note.events.input();
+  assert.equal(findInput(ids.jobs),undefined);
+  let note=findInput(ids.rights);note.value='Reviewed rights specific file';note.events.input();
   ids.search.onsubmit({preventDefault(){}});await new Promise(r=>setImmediate(r));
   assert.ok(ids.results.textContent.includes(quote));assert.match(ids.results.textContent,/Էջ 4/);
   const before=calls.length;
   ids.language.value='en';ids.language.events.change();
   assert.equal(calls.length,before);assert.equal(doc.documentElement.lang,'en');assert.equal(heading.textContent,messages.en.heading);
   assert.match(ids.results.textContent,/Page 4/);assert.ok(ids.results.textContent.includes(quote));assert.match(ids.jobs.textContent,/Rights review/);
-  note=findInput(ids.jobs);assert.equal(note.value,'Reviewed rights specific file');
+  note=findInput(ids.rights);assert.equal(note.value,'Reviewed rights specific file');
   assert.equal(field.value,'Nokia 3310');assert.equal(field.placeholder,messages.en.searchPlaceholder);
   assert.equal(prefs.get('retrophone.researchLibrary.language'),'en');
   ids.language.value='ru';ids.language.events.change();
   assert.equal(doc.documentElement.lang,'ru');assert.match(ids.results.textContent,/Страница 4/);assert.ok(ids.results.textContent.includes(quote));
   assert.equal(calls.length,before);
  }finally{for(const [key,value] of Object.entries(old)){if(value===undefined)delete globalThis[key];else globalThis[key]=value;}}
+});
+
+test('task list has five localized links to distinct functional sections',async()=>{
+ const html=await readFile(new URL('./panel/index.html',import.meta.url),'utf8');
+ const nav=html.match(/<nav class="task-list"[\s\S]*?<\/nav>/)[0];
+ const pairs=[...nav.matchAll(/href="#([^"]+)" data-i18n="([^"]+)"/g)];
+ assert.deepEqual(pairs.map(x=>messages.ru[x[2]]),['Глубокий поиск','Международные источники','Очередь загрузки книг','Проверка прав и лицензий','Сравнение характеристик']);
+ for(const [,id,key] of pairs){assert.ok(html.includes('id="'+id+'"'));for(const lang of languages)assert.ok(messages[lang][key]);}
 });
