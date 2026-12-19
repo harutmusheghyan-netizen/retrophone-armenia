@@ -54,3 +54,24 @@ node research-v4/library-cli.mjs latent "$HOME/research-library/library.sqlite" 
 ```
 
 The existing exact search tool remains unchanged. Separate read-only MCP tool descriptors and handlers are prepared for both modes; they are not registered on the live server. Search scores are relevance/association measures, not factual probabilities. Grouping results by source host is provided for review, but host differences do not establish source independence (mirrors may share an origin). Existing evidence verification rules remain unchanged; no automatic specification assertions or publication is added. Tests use locally authored sample passages; large real-book corpus quality and multilingual statistical relevance still need evaluation.
+
+## Cross-document specification evidence (experimental)
+
+`evidence-report.mjs` retrieves a bounded set of source passages from the persistent library, recognizes explicit labelled quantities, and preserves the exact excerpt, URL, document ID, page/section, offset and OCR metadata. Supported fields for now: battery capacity (mAh), battery voltage (V), mass (g), display diagonal (inches) and internal storage (reported MB or GB). Labels include English, Russian, Armenian and selected German terms. Only simple complete labelled lines are accepted, not implicit facts, ranges, approximate values, negative statements, ambiguous thousands separators, or inferred unit conversions. MB and GB remain distinct in legacy manuals unless independently normalized. Identifiers must appear in the source title or text; an operator must independently confirm the exact model identity. This is a conservative parser of structured specifications, not unrestricted natural-language fact extraction.
+
+Run:
+
+```sh
+node research-v4/library-cli.mjs evidence "$HOME/research-library/library.sqlite" "Nokia 3310"
+node research-v4/library-cli.mjs evidence "$HOME/research-library/library.sqlite" "Nokia 3310" ./reviewed-sources.json
+```
+
+Without the optional private operator registry the report contains only unreviewed candidates and observed differences, even if many URLs agree. Registry format (illustrative fields, use actual indexed document ID/source and independently reviewed origin):
+
+```json
+[{"documentId":"<actual 64-character indexed document ID>","source":"https://example.org/manual.pdf","model":"Nokia 3310","identityConfirmed":true,"independenceConfirmed":true,"independenceGroup":"reviewed-original-source-id","confirmedOcrClaims":[]}]
+```
+
+Each review is bound to the specific indexed document ID and exact source URL; operator-confirmed OCR claim IDs are required individually before voting. Indexed-text fingerprints are derived from local records to merge exact mirrors, and equal source URLs/independence groups cannot count twice. Similar but nonidentical mirrors still require human source-origin review. A pair must have at least three comparable fields and at least 70% agreement. Conflicting values from reviewed sources veto the affected fact; differing unreviewed values are also reported and block that fact until resolved. Pending observed differences are visible without any review registry.
+
+The report is never publication authorization (`publicationAllowed:false`). A relevance score or OCR score is not a factual confidence score. A separate MCP handler accepts only model name; the authenticated server operator must inject reviewed sources, never the caller. No live registration, no writes to the catalog or Supabase. Retrieval is bounded and nonexhaustive; no reported disagreement does not prove completeness. Tests are fictional labelled examples and do not establish specifications for any real model.

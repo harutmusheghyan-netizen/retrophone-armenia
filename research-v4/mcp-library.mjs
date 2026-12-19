@@ -43,3 +43,19 @@ export const libraryLatentSearchTool={
 export function createStoredLibraryLatentSearchHandler(store){
  return makeSearchHandler((query,limit)=>latentSearch(store.latentCorpus(),query,{limit}));
 }
+
+import {researchSpecificationReport} from './evidence-report.mjs';
+export const libraryEvidenceReportTool={
+ name:'research_library_evidence_report',
+ description:'Compare explicit source excerpts for a model; report disagreements and review candidates. Never authorizes publication.',
+ inputSchema:{type:'object',properties:{model:{type:'string',minLength:1,maxLength:120}},required:['model'],additionalProperties:false}
+};
+// Review metadata is injected by the authenticated server operator, not supplied by MCP callers.
+export function createStoredLibraryEvidenceReportHandler(store,getReviewedSources=async()=>[]){
+ return async args=>{
+  if(!args||typeof args.model!=='string'||!args.model.trim()||args.model.length>120||Object.keys(args).some(k=>k!=='model'))throw Error('Invalid evidence arguments');
+  const reviews=await getReviewedSources(args.model);
+  const report=await researchSpecificationReport(store,args.model,{reviews,limitPerField:12});
+  return {content:[{type:'text',text:JSON.stringify(report)}]};
+ };
+}
