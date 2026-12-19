@@ -4,7 +4,7 @@
 
 Основной список задач по согласованной структуре панели Preview. Отметка выполнения означает проверенную работу на реальных данных, а не только наличие кода.
 
-- [ ] **Глубокий поиск** — чтение PDF, DJVU, EPUB, FB2; OCR сканов; полнотекстовый индекс, запросы RU/HY/EN, привязка фрагмента к источнику и странице/разделу. Локальные компоненты созданы; предстоит проверка реальной коллекции и нативного DJVU.
+- [ ] **Глубокий поиск** — чтение PDF, DJVU, EPUB, FB2; OCR сканов; полнотекстовый индекс, запросы RU/HY/EN, привязка фрагмента к источнику и странице/разделу. Проверены локальный пакетный импорт PDF/EPUB/FB2/TXT и реальный технический PDF (69 фрагментов); предстоит проверка коллекции книг о телефонах и нативного DJVU.
 - [ ] **Международные источники** — расширять каталог библиотек, архивов производителей, музеев и технических руководств; приоритет Германии, Франции, Китая и Кореи. Девять адаптеров метаданных (семь без ключа), восемь ручных официальных ссылок; предстоит проверить реальные ответы и расширить автоматическое покрытие.
 - [ ] **Очередь загрузки книг** — обнаружение, дедупликация, проверка прав, загрузка одобренных файлов, извлечение текста, индексация, повтор при временных ошибках. Локальная очередь создана; предстоит прогон с реальными разрешёнными файлами.
 - [ ] **Проверка прав и лицензий** — отдельный раздел с источником, лицензией, основанием решения и контролем конкретного файла; запрет загрузки без допуска. Локальные защитные механизмы созданы; предстоит проверка на реальных материалах.
@@ -18,7 +18,7 @@
 
 Preview վահանակի համաձայնեցված կառուցվածքի հիմնական առաջադրանքները։ Ավարտված համարվում է իրական տվյալներով ստուգված աշխատանքը, ոչ միայն կոդի առկայությունը։
 
-- [ ] **Խորքային որոնում** — PDF, DJVU, EPUB, FB2 ընթերցում, սկանների OCR, ամբողջական տեքստի ինդեքսավորում, RU/HY/EN հարցումներ, հատվածի կապը աղբյուրին և էջին կամ բաժնին։ Տեղային բաղադրիչները ստեղծված են, անհրաժեշտ է իրական հավաքածուի և DJVU-ի բնիկ գործիքի ստուգում։
+- [ ] **Խորքային որոնում** — PDF, DJVU, EPUB, FB2 ընթերցում, սկանների OCR, ամբողջական տեքստի ինդեքսավորում, RU/HY/EN հարցումներ, հատվածի կապը աղբյուրին և էջին կամ բաժնին։ Ստուգված են PDF/EPUB/FB2/TXT տեղային խմբային ներմուծումը և իրական տեխնիկական PDF-ը (69 հատված), անհրաժեշտ է հեռախոսների մասին գրքերի հավաքածուի և DJVU-ի բնիկ գործիքի ստուգում։
 - [ ] **Միջազգային աղբյուրներ** — գրադարանների, արտադրողների արխիվների, թանգարանների և տեխնիկական ձեռնարկների ցանկի ընդլայնում՝ Գերմանիայի, Ֆրանսիայի, Չինաստանի և Կորեայի առաջնահերթությամբ։ Մետատվյալների որոնման ադապտերները ստեղծված են, անհրաժեշտ է իրական պատասխանների ստուգում և ծածկույթի ընդլայնում։
 - [ ] **Գրքերի ներբեռնման հերթ** — հայտնաբերում, կրկնօրինակների բացառում, իրավունքների ստուգում, հաստատված ֆայլերի ներբեռնում, տեքստի արտահանում, ինդեքսավորում, ժամանակավոր սխալների կրկնափորձ։ Տեղային հերթը ստեղծված է, անհրաժեշտ է փորձարկել թույլատրված իրական ֆայլերով։
 - [ ] **Իրավունքների և լիցենզիաների ստուգում** — առանձին բաժին՝ աղբյուրով, լիցենզիայով, որոշման հիմնավորմամբ և կոնկրետ ֆայլի վերահսկմամբ։ Չհաստատված ներբեռնումն արգելված է։ Տեղային պաշտպանությունը ստեղծված է, անհրաժեշտ է ստուգել իրական նյութերով։
@@ -32,7 +32,7 @@ Preview վահանակի համաձայնեցված կառուցվածքի հի�
 
 Main task list matching the agreed Preview panel. Completion means verified operation with real data, not just implemented code.
 
-- [ ] **Deep search** — PDF, DJVU, EPUB and FB2 reading; scan OCR; full-text indexing, RU/HY/EN queries and source/page or section references. Local components exist; real corpus and native DJVU validation remain.
+- [ ] **Deep search** — PDF, DJVU, EPUB and FB2 reading; scan OCR; full-text indexing, RU/HY/EN queries and source/page or section references. Local PDF/EPUB/FB2/TXT batch import and a real technical PDF (69 passages) were tested; phone-book corpus and native DJVU validation remain.
 - [ ] **International sources** — expand libraries, manufacturer archives, museums and technical manuals, prioritizing Germany, France, China and Korea. Nine metadata adapters (seven without a key), eight manual official references; live responses and expanded automated coverage remain to be verified.
 - [ ] **Book download queue** — discovery, deduplication, rights review, approved downloads, text extraction, indexing and retries for transient failures. Local queue exists; real permitted file imports remain to be verified.
 - [ ] **Rights and licence review** — separate section with source, licence, decision rationale and file-specific verification; downloads without approval forbidden. Local safeguards exist; real material review remains.
