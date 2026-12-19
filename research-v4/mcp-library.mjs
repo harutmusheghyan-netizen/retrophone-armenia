@@ -59,3 +59,15 @@ export function createStoredLibraryEvidenceReportHandler(store,getReviewedSource
   return {content:[{type:'text',text:JSON.stringify(report)}]};
  };
 }
+
+export const libraryAcquisitionStatusTool={
+ name:'research_library_acquisition_status',
+ description:'Read-only counts of local document acquisition queue states; no discovery, authorization or download actions.',
+ inputSchema:{type:'object',properties:{},additionalProperties:false}
+};
+export function createLibraryAcquisitionStatusHandler(queue){
+ return async args=>{
+  if(!args||typeof args!=='object'||Array.isArray(args)||Object.keys(args).length)throw Error('Invalid acquisition status arguments');
+  return {content:[{type:'text',text:JSON.stringify({queue:queue.stats(),publicationAllowed:false})}]};
+ };
+}

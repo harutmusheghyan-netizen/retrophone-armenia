@@ -75,3 +75,27 @@ Without the optional private operator registry the report contains only unreview
 Each review is bound to the specific indexed document ID and exact source URL; operator-confirmed OCR claim IDs are required individually before voting. Indexed-text fingerprints are derived from local records to merge exact mirrors, and equal source URLs/independence groups cannot count twice. Similar but nonidentical mirrors still require human source-origin review. A pair must have at least three comparable fields and at least 70% agreement. Conflicting values from reviewed sources veto the affected fact; differing unreviewed values are also reported and block that fact until resolved. Pending observed differences are visible without any review registry.
 
 The report is never publication authorization (`publicationAllowed:false`). A relevance score or OCR score is not a factual confidence score. A separate MCP handler accepts only model name; the authenticated server operator must inject reviewed sources, never the caller. No live registration, no writes to the catalog or Supabase. Retrieval is bounded and nonexhaustive; no reported disagreement does not prove completeness. Tests are fictional labelled examples and do not establish specifications for any real model.
+
+## Controlled acquisition queue (experimental, no autonomous schedule)
+
+`archive-acquisition.mjs`, `archive-queue.mjs`, `acquisition-worker.mjs` and `acquisition-cli.mjs` connect Internet Archive discovery to the local SQLite library. The separate private queue DB persists across restarts. Open Library and Google Books remain available as metadata discovery only through the older search adapter; their download pipelines are not implemented.
+
+Policy: a public listing is not authorization. The discovery step records a candidate with source link, title, filename, size, digest and recognized licence metadata. A narrow policy recognizes CC0, Public Domain Mark, CC BY and CC BY-SA URLs; this is not a legal determination or proof the uploader owns the work. A human operator must explicitly review the specific file's access/indexing rights and confirm its exact fingerprint before it becomes ready. Unknown, missing, restricted, NC/ND or otherwise unrecognized files cannot be approved by this queue. A change to file digest, size or recognized licence resets approval. Credentials, borrowing, DRM bypass, automatic rights approval, and redistribution are not supported.
+
+On each worker run, only reviewed jobs are claimed, and metadata is rechecked before downloading. Downloads are limited to HTTPS Internet Archive hosts, max 25 MB (TXT 2 MB), verified against the listed size and digest (SHA-256 preferred, SHA-1/MD5 only for matching archive metadata, not cryptographic certification). No external redirects are followed. The file is indexed into the persistent local library; unchanged successfully indexed jobs do not redownload. Jobs with missing text/unresolved OCR stop as needs_ocr for further operator work. Transient failures retry after one and five minutes, up to three attempts; a 30-minute lease prevents stale worker completions. A crash before queue completion may repeat the download, but the local content-hash cache avoids repeated completed parsing. A rights or access change discovered later blocks future downloads; deletion and licence revocation review of already-indexed content are not automated.
+
+Example (operator review and actual file keys are REQUIRED):
+
+```sh
+mkdir -m 700 -p "$HOME/research-library"
+Q="$HOME/research-library/acquisition.sqlite"
+L="$HOME/research-library/library.sqlite"
+node research-v4/acquisition-cli.mjs discover "$Q" "Siemens service manual"
+node research-v4/acquisition-cli.mjs list "$Q" pending_review
+# Review original file and licence separately, then substitute actual key/fingerprint:
+node research-v4/acquisition-cli.mjs approve "$Q" KEY FINGERPRINT "Verified specific access and indexing rights, original source evidence"
+node research-v4/acquisition-cli.mjs run "$Q" "$L" 2
+node research-v4/acquisition-cli.mjs stats "$Q"
+```
+
+Optional final OCR-language argument (e.g. eng) enables existing offline OCR limits on approved PDF jobs. Each discovery call scans at most 10 items, at most 5 files per item (defaults 5 and 3); each worker call processes at most 5 jobs (default 2). Revalidation scans at most 50 sorted eligible candidates per item and fails safely if the reviewed file no longer appears within that bound. A separate read-only MCP queue counts handler is prepared; no approval/download commands are exposed to MCP callers. No recurring task, live network test, production database, real-book import, or deployment was initiated; tests use mocked archive responses and locally generated text.
