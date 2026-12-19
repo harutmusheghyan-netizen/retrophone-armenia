@@ -3,9 +3,13 @@ import {readFile,stat} from 'node:fs/promises';
 import {openLibraryStore} from './local-library-store.mjs';
 import {indexApprovedBytes} from './persistent-reader.mjs';
 import {maxDocumentBytes} from './document-reader.mjs';
+import {semanticSearch} from './semantic-search.mjs';
+import {latentSearch} from './latent-search.mjs';
 const usage=`Usage:
  node research-v4/library-cli.mjs ingest DB FILE HTTPS_SOURCE FORMAT --approved [--ocr eng+rus+hye] [--from-page N] [--max-pages N]
  node research-v4/library-cli.mjs search DB "query"
+ node research-v4/library-cli.mjs semantic DB "query"
+ node research-v4/library-cli.mjs latent DB "query"
  node research-v4/library-cli.mjs stats DB
  node research-v4/library-cli.mjs export DB DOCUMENT_ID
 Use --approved only for documents whose access and indexing rights have been reviewed.
@@ -26,7 +30,7 @@ function options(args){
 }
 async function main(){
  const [cmd,path,...args]=process.argv.slice(2);
- if(!path||!['ingest','search','stats','export'].includes(cmd))throw Error(usage);
+ if(!path||!['ingest','search','semantic','latent','stats','export'].includes(cmd))throw Error(usage);
  if(cmd==='ingest'){
   const [file,source,format,...rest]=args;
   const opts=options(rest);
@@ -43,6 +47,8 @@ async function main(){
  try{
   if(cmd==='stats')return store.stats();
   if(cmd==='search')return store.search(args[0]);
+  if(cmd==='semantic')return await semanticSearch((q,n)=>store.search(q,n),args[0]);
+  if(cmd==='latent')return await latentSearch(store.latentCorpus(),args[0]);
   return store.exportDocument(args[0]);
  }finally{store.close();}
 }

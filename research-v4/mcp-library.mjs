@@ -20,3 +20,26 @@ export function createLibrarySearchHandler(getDocuments){
 export function createStoredLibrarySearchHandler(store){
  return makeSearchHandler((query,limit)=>store.search(query,limit));
 }
+
+import {semanticSearch,searchSemanticIndex} from './semantic-search.mjs';
+export const librarySemanticSearchTool={
+ ...librarySearchTool,
+ name:'research_library_semantic_search',
+ description:'Find passages in authorized books using multilingual concept/synonym matching. Scores are relevance, not factual confidence.'
+};
+export function createLibrarySemanticSearchHandler(getDocuments){
+ return makeSearchHandler(async(query,limit)=>searchSemanticIndex(await getDocuments(),query,{limit}));
+}
+export function createStoredLibrarySemanticSearchHandler(store){
+ return makeSearchHandler((query,limit)=>semanticSearch((q,n)=>store.search(q,n),query,{limit}));
+}
+
+import {latentSearch} from './latent-search.mjs';
+export const libraryLatentSearchTool={
+ ...librarySearchTool,
+ name:'research_library_latent_search',
+ description:'Optional local statistical semantic search (LSA) over 3–500 indexed passages. Scores describe association, not verified facts.'
+};
+export function createStoredLibraryLatentSearchHandler(store){
+ return makeSearchHandler((query,limit)=>latentSearch(store.latentCorpus(),query,{limit}));
+}

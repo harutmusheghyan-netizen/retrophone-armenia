@@ -131,6 +131,12 @@ export function openLibraryStore(path,{readOnly=false}={}){
   if(!row)return null;
   return {document:{...row},chunks:db.prepare('SELECT * FROM chunks WHERE document_id=? ORDER BY start_offset').all(id).map(c=>({...c,locator:c.locator?JSON.parse(c.locator):null}))};
  }
+ // Explicitly refuse oversized corpora rather than present a partial statistical model as complete.
+ function latentCorpus(){
+  const count=db.prepare('SELECT COUNT(*) AS n FROM chunks').get().n;
+  if(count<3||count>500)throw Error('Latent search requires 3–500 passages; use concept search for larger libraries');
+  return db.prepare("SELECT d.id,d.source,d.title,d.format,c.* FROM chunks c JOIN documents d ON d.id=c.document_id ORDER BY d.id,c.start_offset").all().map(r=>({documentId:r.id,source:r.source,title:r.title,format:r.format,start:r.start_offset,text:r.body,status:STATUS,...provenance(r)}));
+ }
  function stats(){return {documents:db.prepare('SELECT COUNT(*) AS n FROM documents').get().n,chunks:db.prepare('SELECT COUNT(*) AS n FROM chunks').get().n,cachedReadings:db.prepare('SELECT COUNT(*) AS n FROM reading_cache').get().n};}
- return {saveDocument,findReading,search,exportDocument,stats,close:()=>db.close()};
+ return {saveDocument,findReading,search,exportDocument,latentCorpus,stats,close:()=>db.close()};
 }
