@@ -5,6 +5,7 @@ import {openLibraryStore} from './local-library-store.mjs';
 import {openArchiveQueue} from './archive-queue.mjs';
 import {semanticSearch} from './semantic-search.mjs';
 import {discoverInternational,internationalSourceCatalog} from './international-discovery.mjs';
+import {manualSourceDirectory} from './source-directory.mjs';
 import {discoverIntoQueue,inspectIntoQueue,runAcquisitionBatch} from './acquisition-worker.mjs';
 import {researchSpecificationReport} from './evidence-report.mjs';
 const assets={'/':['index.html','text/html; charset=utf-8'],'/panel.css':['panel.css','text/css; charset=utf-8'],'/panel.js':['panel.js','text/javascript; charset=utf-8'],'/i18n.mjs':['i18n.mjs','text/javascript; charset=utf-8']};
@@ -30,7 +31,7 @@ export function createLibraryPanel({library,queue,token,port=8765,discover=disco
    }
    if(req.method==='GET'&&path==='/api/status'){
     const jobs=queue.list().map(j=>({key:j.key,candidate:j.candidate,state:j.state,attempts:j.attempts,error:j.error,result:j.result}));
-    return json(res,200,{library:await library.stats(),queue:queue.stats(),jobs,sources:internationalSourceCatalog,busy});
+    return json(res,200,{library:await library.stats(),queue:queue.stats(),jobs,sources:internationalSourceCatalog,manualSources:manualSourceDirectory,busy});
    }
    if(req.method!=='POST'||req.headers.origin!==origin||req.headers['x-library-ui']!=='1'||!/^application\/json(?:;|$)/.test(req.headers['content-type']??''))return json(res,403,{error:'Invalid request',code:'INVALID_REQUEST'});
    const args=await body(req);

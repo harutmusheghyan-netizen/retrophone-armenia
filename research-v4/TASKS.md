@@ -5,7 +5,7 @@
 Основной список задач по согласованной структуре панели Preview. Отметка выполнения означает проверенную работу на реальных данных, а не только наличие кода.
 
 - [ ] **Глубокий поиск** — чтение PDF, DJVU, EPUB, FB2; OCR сканов; полнотекстовый индекс, запросы RU/HY/EN, привязка фрагмента к источнику и странице/разделу. Локальные компоненты созданы; предстоит проверка реальной коллекции и нативного DJVU.
-- [ ] **Международные источники** — расширять каталог библиотек, архивов производителей, музеев и технических руководств; приоритет Германии, Франции, Китая и Кореи. Семь адаптеров метаданных (шесть без ключа), включая DNB, NDL и Open Library; предстоит проверить реальные ответы и расширить покрытие.
+- [ ] **Международные источники** — расширять каталог библиотек, архивов производителей, музеев и технических руководств; приоритет Германии, Франции, Китая и Кореи. Девять адаптеров метаданных (семь без ключа), восемь ручных официальных ссылок; предстоит проверить реальные ответы и расширить автоматическое покрытие.
 - [ ] **Очередь загрузки книг** — обнаружение, дедупликация, проверка прав, загрузка одобренных файлов, извлечение текста, индексация, повтор при временных ошибках. Локальная очередь создана; предстоит прогон с реальными разрешёнными файлами.
 - [ ] **Проверка прав и лицензий** — отдельный раздел с источником, лицензией, основанием решения и контролем конкретного файла; запрет загрузки без допуска. Локальные защитные механизмы созданы; предстоит проверка на реальных материалах.
 - [ ] **Сравнение характеристик** — сопоставление независимых источников с цитатами и единицами измерения; порог совпадения не ниже 70%, минимум три сопоставимых поля, ручная проверка; противоречия исключают автоматическую публикацию. Модуль создан; предстоит проверить на реальных моделях.
@@ -33,7 +33,7 @@ Preview վահանակի համաձայնեցված կառուցվածքի հի�
 Main task list matching the agreed Preview panel. Completion means verified operation with real data, not just implemented code.
 
 - [ ] **Deep search** — PDF, DJVU, EPUB and FB2 reading; scan OCR; full-text indexing, RU/HY/EN queries and source/page or section references. Local components exist; real corpus and native DJVU validation remain.
-- [ ] **International sources** — expand libraries, manufacturer archives, museums and technical manuals, prioritizing Germany, France, China and Korea. Seven metadata adapters (six without a key), including DNB, NDL and Open Library; real responses and expanded coverage remain to be verified.
+- [ ] **International sources** — expand libraries, manufacturer archives, museums and technical manuals, prioritizing Germany, France, China and Korea. Nine metadata adapters (seven without a key), eight manual official references; live responses and expanded automated coverage remain to be verified.
 - [ ] **Book download queue** — discovery, deduplication, rights review, approved downloads, text extraction, indexing and retries for transient failures. Local queue exists; real permitted file imports remain to be verified.
 - [ ] **Rights and licence review** — separate section with source, licence, decision rationale and file-specific verification; downloads without approval forbidden. Local safeguards exist; real material review remains.
 - [ ] **Specification comparison** — compare independent sources with quotations and units; at least 70% agreement, three comparable fields and manual review; conflicts prohibit automatic publication. Module exists; real-model validation remains.

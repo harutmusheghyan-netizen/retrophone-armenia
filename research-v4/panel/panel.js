@@ -2,7 +2,7 @@ import {localeOf,translate,number,translateError} from './i18n.mjs';
 const $=id=>document.getElementById(id),status=$('status'),langSelect=$('language');
 const states=new Set(['pending_review','ready','running','retry','indexed','needs_ocr','blocked','failed']);
 const fieldNames=new Set(['battery_capacity_mah','battery_voltage_v','weight_g','display_diagonal_in','internal_storage']);
-const providerNames=new Set(['loc','crossref','gallica','europeana','dnb','ndl','openlibrary']);
+const providerNames=new Set(['loc','crossref','gallica','europeana','dnb','ndl','openlibrary','smg','nlk','nlc','nlkPortal','nokiaDesign','siemensHistory','samsungManuals','sonyManuals','huaweiManuals','mobileMuseum']);
 let lang='ru';
 try{lang=localeOf(localStorage.getItem('retrophone.researchLibrary.language'));}catch{}
 const t=(key,values)=>translate(lang,key,values),n=value=>number(lang,value);
@@ -31,6 +31,9 @@ function drawStatus(){
  const d=model.status;if(!d)return;
  $('documents').textContent=n(d.library.documents);$('chunks').textContent=n(d.library.chunks);$('pending').textContent=n(d.queue.pending_review??0);$('ready').textContent=n(d.queue.ready??0);
  $('sources').replaceChildren(...d.sources.map(s=>el('span',provider(s.id,s.name)+' · '+t(s.keyRequired?'keyRequired':'metadata'))));
+ render($('manual-sources'),d.manualSources??[],(row,s)=>{
+  row.append(el('h3',provider(s.id,s.name)),el('p',t('manualOnly'),'muted'),link(s.url));
+ });
  const existing=new Set(d.jobs.map(j=>j.key));
  for(const key of drafts.keys())if(!existing.has(key))drafts.delete(key);
  render($('jobs'),d.jobs,(row,j)=>{

@@ -88,7 +88,7 @@ test('local panel serves assets, requires auth, prevents cross-origin mutation, 
   const page=await fetch(origin,{headers:{authorization:auth}});
   assert.equal(page.status,200);assert.match(await page.text(),/Research Library/);
   const status=await fetch(origin+'/api/status',{headers:{authorization:auth}});
-  assert.equal((await status.json()).library.documents,2);
+  const payload=await status.json();assert.equal(payload.library.documents,2);assert.equal(payload.manualSources.length,8);assert.equal(payload.sources.length,9);
   const bad=await fetch(origin+'/api/approve',{method:'POST',headers:{authorization:auth,origin:'https://evil.test','content-type':'application/json','x-library-ui':'1'},body:'{}'});
   assert.equal(bad.status,403);
   const ok=await fetch(origin+'/api/search',{method:'POST',headers:{authorization:auth,origin,'content-type':'application/json','x-library-ui':'1'},body:JSON.stringify({query:'battery'})});
@@ -132,4 +132,37 @@ test('archive inspection endpoint is authenticated and origin-gated',async()=>{
   assert.equal((await req(false,origin)).status,401);assert.equal((await req(true,'https://bad.example')).status,403);assert.equal(calls,0);
   const ok=await req(true,origin);assert.equal(ok.status,200);assert.equal((await ok.json()).status,'restricted');assert.equal(calls,1);
  }finally{await new Promise(r=>server.close(r));}
+});
+
+test('museum metadata and Korean opt-in connector never grant file approval',async()=>{
+ const calls=[];
+ const fetcher=async(u,opts)=>{
+  calls.push(u.hostname);
+  assert.equal(opts.redirect,'error');
+  if(u.hostname==='collection.sciencemuseumgroup.org.uk'){
+   assert.equal(u.searchParams.get('page[size]'),'10');
+   return Response.json({data:[
+    {type:'objects',attributes:{title:[{value:'Nokia 7110'}]},links:{self:'https://collection.sciencemuseumgroup.org.uk/objects/co8567095'}},
+    {type:'documents',attributes:{name:'Service handbook'},links:{self:'https://collection.sciencemuseumgroup.org.uk/documents/cd123'}},
+    {type:'people',attributes:{name:'Person'},links:{self:'https://collection.sciencemuseumgroup.org.uk/people/cp1'}},
+    {type:'objects',attributes:{title:'Fake'},links:{self:'https://bad.example/'}}]});
+  }
+  assert.equal(u.searchParams.get('key'),'fixture-secret');
+  assert.equal(u.searchParams.get('srchTarget'),'title');
+  return new Response('<root><item><title_info>휴대전화</title_info><detail_link>/NL/contents/Nsearch.do?id=1</detail_link><org_link>https://download.invalid/manual.pdf</org_link><lic_text>Available</lic_text></item><item><title_info>Unsafe</title_info><detail_link>https://bad.example/</detail_link></item><item><title_info>Secret</title_info><detail_link>/NL/search/result.do?key=fixture-secret</detail_link></item></root>');
+ };
+ const a=await discoverInternational('Nokia',{providers:['smg','nlk'],fetcher});
+ assert.deepEqual(calls,['collection.sciencemuseumgroup.org.uk']);assert.equal(a.candidates.length,2);assert.equal(a.skipped[0].provider,'nlk');
+ const b=await discoverInternational('Nokia',{providers:['nlk'],nlkKey:'fixture-secret',fetcher});
+ assert.equal(b.candidates.length,1);assert.equal(b.candidates[0].title,'휴대전화');
+ assert.ok(!JSON.stringify(b).includes('fixture-secret'));assert.ok(!JSON.stringify(b).includes('download.invalid'));
+ assert.ok([...a.candidates,...b.candidates].every(x=>!x.downloadApproved&&x.status==='metadata_only'));
+});
+test('manual source directory contains only official reference links, not download jobs',async()=>{
+ const {manualSourceDirectory}=await import('./source-directory.mjs');
+ assert.equal(manualSourceDirectory.length,8);
+ assert.equal(new Set(manualSourceDirectory.map(x=>x.id)).size,8);
+ for(const s of manualSourceDirectory){
+  assert.equal(new URL(s.url).protocol,'https:');assert.equal(s.mode,'manual_reference');assert.equal(s.downloadApproved,false);
+ }
 });

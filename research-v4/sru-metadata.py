@@ -31,6 +31,19 @@ if mode=="ndl":
         results.append({"title":title,"url":link,"rights":[]})
     print(json.dumps(results[:20],ensure_ascii=False))
     sys.exit(0)
+if mode=="nlk":
+    # Only use records containing the documented title and detail-page fields.
+    # Never use the original-file URL, even if access is described as free.
+    for item in root.iter():
+        children={e.tag.split("}")[-1]:e for e in item}
+        if "title_info" not in children or "detail_link" not in children:
+            continue
+        title="".join(children["title_info"].itertext()).strip()
+        url=(children["detail_link"].text or "").strip()
+        rights=[(children[k].text or "").strip() for k in ("lic_yn","lic_text") if k in children]
+        results.append({"title":title,"url":url,"rights":rights})
+    print(json.dumps(results[:20],ensure_ascii=False))
+    sys.exit(0)
 if mode!="gallica":
     raise ValueError("Unknown XML mode")
 for record in root.findall(".//sru:recordData",ns):
