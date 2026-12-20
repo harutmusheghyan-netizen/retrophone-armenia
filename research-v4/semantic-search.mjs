@@ -21,8 +21,10 @@ function planQuery(query){
  return {terms,matched,remaining,identifiers};
 }
 function candidateKey(c){return c.documentId+':'+c.start;}
+// Ignore publishing-workstation paths in copyright imprints for ranking only.
+const rankingText=s=>s.replace(/^([ \t]*©[^\r\n]*?,[ \t]+)[a-z]:\\[^\r\n]*\.(?:fm|qxd|book|indd)[ \t]*$/gim,'$1');
 function rank(c,plan){
- const normalized=normalize(c.title+' '+c.text),words=new Set(tokenizeTerms(normalized));
+ const normalized=normalize(c.title+' '+rankingText(c.text)),words=new Set(tokenizeTerms(normalized));
  if(plan.identifiers.some(id=>!words.has(id)))return null;
  const matched=plan.matched.flatMap(group=>{
   const aliases=group.aliases.filter(a=>phrase(normalized,a));
