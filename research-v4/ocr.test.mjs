@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
-import {mkdtemp,readFile,rm} from 'node:fs/promises';
+import {mkdtemp,readFile,rm,writeFile} from 'node:fs/promises';
 import {join} from 'node:path';
 import {tmpdir} from 'node:os';
 import {extractDocument} from './document-reader.mjs';
@@ -14,6 +14,7 @@ test('TSV preserves lines and confidence without treating confidence as verifica
  const r=parseTsv(header+'5\t1\t1\t1\t1\t1\t0\t0\t20\t10\t90\tNokia\n5\t1\t1\t1\t1\t2\t20\t0\t20\t10\t80\t3310\n5\t1\t1\t1\t2\t1\t0\t10\t20\t10\t70\tbattery\n');
  assert.deepEqual(r,{text:'Nokia 3310\nbattery',ocrConfidence:80});
  assert.deepEqual(parseTsv(header),{text:'',ocrConfidence:null});
+ assert.throws(()=>parseTsv('recognized plain text, not TSV'),/Invalid Tesseract TSV/);
 });
 test('OCR is opt-in, validates languages and limits',()=>{
  assert.equal(validateOcrOptions(false),null);
@@ -95,4 +96,16 @@ test('mixed ingestion passes OCR options and preserves diagnostics',async()=>{
  }});
  assert.deepEqual(r.diagnostics[0].ocrReport.unresolved,[2]);
  assert.equal(r.documents.length,1);
+});
+
+test('OCR enables TSV directly, without relying on an external language-directory config',async()=>{
+ const r=await extractDocument(Buffer.from('%PDF-1.0 test'),'pdf',{approved:true,ocr:{languages:'hye'},run:async(tool,args)=>{
+  if(tool==='pdftotext')return '\f';
+  if(tool==='pdftoppm'){await writeFile(args.at(-1)+'.png',Buffer.from([1]));return '';}
+  assert.equal(tool,'tesseract');
+  assert.deepEqual(args.slice(-2),['-c','tessedit_create_tsv=1']);
+  return header+'5\t1\t1\t1\t1\t1\t0\t0\t20\t10\t98\tԱշուն\n';
+ }});
+ assert.equal(r.sections[0].text,'Աշուն');
+ assert.equal(r.sections[0].ocrLanguages,'hye');
 });

@@ -13,8 +13,10 @@ export function validateOcrOptions(value){
 }
 // Tesseract TSV includes word-level confidence. It is an OCR heuristic, not fact verification.
 export function parseTsv(tsv){
+ const [header,...rows]=tsv.split(/\r?\n/);
+ if(header!=='level\tpage_num\tblock_num\tpar_num\tline_num\tword_num\tleft\ttop\twidth\theight\tconf\ttext')throw Error('Invalid Tesseract TSV output');
  const words=[];let lastLine='',confSum=0,count=0;
- for(const line of tsv.split(/\r?\n/).slice(1)){
+ for(const line of rows){
   const c=line.split('\t');
   if(c.length<12||c[0]!=='5')continue;
   const word=c.slice(11).join('\t').trim(),conf=Number(c[10]);
@@ -32,7 +34,7 @@ export async function recognizePdfPage({file,dir,page,languages,run}){
   await run('pdftoppm',['-f',String(page),'-l',String(page),'-singlefile','-scale-to','2500','-gray','-png',file,prefix]);
   const info=await stat(image);
   if(!info.isFile()||info.size<1||info.size>12_000_000)throw Error('OCR image size limit exceeded');
-  return parseTsv(await run('tesseract',[image,'stdout','-l',languages,'--psm','3','tsv']));
+  return parseTsv(await run('tesseract',[image,'stdout','-l',languages,'--psm','3','-c','tessedit_create_tsv=1']));
  }finally{await rm(image,{force:true});}
 }
 
