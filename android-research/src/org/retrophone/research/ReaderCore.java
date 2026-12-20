@@ -40,6 +40,9 @@ final class ReaderCore {
             this.pieces=Collections.unmodifiableList(body);this.totalPages=pages;
         }
     }
+    static void checkCancelled(java.util.function.BooleanSupplier cancelled)throws InterruptedIOException{
+        if(cancelled.getAsBoolean())throw new InterruptedIOException("Импорт отменён. Библиотека не изменена.");
+    }
     static String clip(String s,int max){return s==null?"":s.length()>max?s.substring(0,max):s;}
     static String safeSource(String s){
         if(s==null||s.length()>2048)return "";

@@ -26,7 +26,9 @@ final class LibraryStore extends SQLiteOpenHelper {
         db.execSQL("CREATE INDEX book_passages ON passages(book_id)");
     }
     @Override public void onUpgrade(SQLiteDatabase db,int a,int b){throw new IllegalStateException("Unsupported database version");}
-    boolean add(String id,ReaderCore.Book book) {
+    boolean add(String id,ReaderCore.Book book) throws java.io.IOException {return add(id,book,()->false);}
+    boolean add(String id,ReaderCore.Book book,java.util.function.BooleanSupplier cancelled) throws java.io.IOException {
+        ReaderCore.checkCancelled(cancelled);
         SQLiteDatabase db=getWritableDatabase();db.beginTransaction();
         try{
             Set<Integer> positions=new HashSet<>();for(ReaderCore.Piece piece:book.pieces)positions.add(piece.number);
@@ -47,12 +49,14 @@ final class LibraryStore extends SQLiteOpenHelper {
             Set<String> unique=new HashSet<>();int count=0;
             if(existing)try(Cursor c=db.rawQuery("SELECT count(*) FROM passages WHERE book_id=?",new String[]{id})){c.moveToFirst();count=c.getInt(0);}
             for(ReaderCore.Piece p:book.pieces)if(!prior.contains(p.number))for(String part:ReaderCore.chunks(p.text)){
+                ReaderCore.checkCancelled(cancelled);
                 if(!unique.add(p.type+"\n"+p.number+"\n"+part))continue;
                 if(++count>7000)throw new IllegalStateException("Слишком много фрагментов в книге.");
                 v=new ContentValues();v.put("book_id",id);v.put("number",p.number);v.put("type",p.type);
                 v.put("label",p.label);v.put("body",part);v.put("folded",ReaderCore.folded(part));v.put("method",p.method);
                 db.insertOrThrow("passages",null,v);
             }
+            ReaderCore.checkCancelled(cancelled);
             db.setTransactionSuccessful();return true;
         }finally{db.endTransaction();}
     }
@@ -65,18 +69,10 @@ final class LibraryStore extends SQLiteOpenHelper {
     }
     void remove(String id){getWritableDatabase().delete("books","id=?",new String[]{id});}
     List<Hit> search(String q,String only){
-        List<String> terms=ReaderCore.terms(q,15);if(terms.isEmpty())return Collections.emptyList();
-        String expr=String.join("+",Collections.nCopies(terms.size(),"(instr(p.folded,?)>0)"));
-        String where=only==null?"":" AND p.book_id=?";
-        List<String> args=new ArrayList<>();
-        String phrase=ReaderCore.folded(q);args.add(phrase);
-        for(String t:terms)args.add(" "+t+" ");
-        if(only!=null)args.add(only);
-        String sql="SELECT b.title,b.source,p.type,p.label,p.body,p.method,p.number,"+
-            "(instr(p.folded,?)>0) AS exact_phrase,"+expr+" AS score FROM passages p JOIN books b ON p.book_id=b.id WHERE score>0"+where+
-            " ORDER BY exact_phrase DESC,score DESC,p.number,p.id LIMIT 40";
+        SearchQuery plan=SearchQuery.build(q,only);
+        if(plan==null)return Collections.emptyList();
         List<Hit> hits=new ArrayList<>();
-        try(Cursor c=getReadableDatabase().rawQuery(sql,args.toArray(new String[0]))){while(c.moveToNext())hits.add(new Hit(c));}
+        try(Cursor c=getReadableDatabase().rawQuery(plan.sql,plan.args)){while(c.moveToNext())hits.add(new Hit(c));}
         return hits;
     }
     static ReaderCore.Book sample()throws Exception{

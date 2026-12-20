@@ -1,4 +1,4 @@
-# RetroPhone Research for Android · 0.1.0 Preview
+# RetroPhone Research for Android · 0.1.1 Preview
 Standalone native app. No INTERNET or storage-wide permission, no live MCP integration.
 Minimum SDK 29, target SDK 35. The APK includes ARM64 and ARMv7, plus offline English, Russian and Armenian Tesseract models. New PDF scan OCR is local; original DjVu is not decoded by the app. A desktop JSON export preserves the original page and OCR flag. Local OCR does not resume after process death; the computer engine remains the option for that workflow.
 
@@ -11,3 +11,5 @@ Build locally with JRE 21, Android SDK platform 35 and build-tools 35.0.0, Pytho
 - `eng.traineddata`, `rus.traineddata`, `hye.traineddata`: official Tesseract `tessdata_fast`
 
 Set the environment variables in `build.sh`. Use your own signing key, alias `retrophone-preview`, and keep it and its password outside the source tree. Verify downloaded dependencies using `sha256sum -c DEPENDENCIES.sha256` from the dependency directory with the actual project path to that list. Make sure permissions and manifest match the scope before handing out an APK. `tests/` exercises document extraction and actual desktop OCR exports on the JVM. Its Android compatibility stubs are not packaged; Android installation and device OCR require a separate test on a real device.
+
+0.1.1 keeps the same package and database schema. Long imports report their page progress and can be cancelled without saving a partial index. Search selects one best passage per book and page/section. Set `NATIVE_ABIS=x86_64` with a separate output basename to build an emulator-only test APK. The signed ARM release remains separate.

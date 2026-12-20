@@ -9,6 +9,8 @@ cd "$root"
 : "${RETROPHONE_KEY_PASSWORD:?Export the signing keystore password separately}"
 export RETROPHONE_KEY_PASSWORD
 out="${OUT_DIR:-$root/build}"
+version=$(sed -n 's/.*android:versionName="\([^"]*\)".*/\1/p' AndroidManifest.xml)
+artifact="${APK_BASENAME:-RetroPhone-Research-$version-preview.apk}"
 mkdir -p "$out"
 stage=$(mktemp -d "$out/work.XXXXXX")
 trap 'rm -rf "$stage"' EXIT
@@ -19,7 +21,8 @@ unzip -qo "$deps/pdfbox.aar" 'classes.jar' 'assets/*' -d "$stage"
 if test -d "$root/assets"; then cp -a "$root/assets/." "$stage/assets/"; fi
 unzip -p "$deps/tesseract.aar" classes.jar > "$stage/tess-api.jar"
 for lang in eng rus hye; do cp "$deps/$lang.traineddata" "$stage/assets/tessdata/"; done
-for abi in arm64-v8a armeabi-v7a; do
+for abi in ${NATIVE_ABIS:-arm64-v8a armeabi-v7a}; do
+ case "$abi" in arm64-v8a|armeabi-v7a|x86_64|x86) ;; *) exit 1;; esac
  mkdir -p "$stage/native/lib/$abi"
  for lib in jpeg leptonica pngx tesseract; do unzip -p "$deps/tesseract.aar" "jni/$abi/lib$lib.so" > "$stage/native/lib/$abi/lib$lib.so"; done
 done
@@ -58,7 +61,7 @@ while IFS= read -r -d '' c; do classes+=("$c"); done < <(find "$stage/classes" -
 "$bt/zipalign" -f -P 16 4 "$stage/base.apk" "$stage/aligned.apk"
 "$bt/apksigner" sign --ks "$RETROPHONE_KEYSTORE" --ks-key-alias retrophone-preview \
   --ks-pass env:RETROPHONE_KEY_PASSWORD --key-pass env:RETROPHONE_KEY_PASSWORD \
-  --out "$out/RetroPhone-Research-0.1.0-preview.apk" "$stage/aligned.apk"
-"$bt/apksigner" verify --min-sdk-version 29 --verbose --print-certs "$out/RetroPhone-Research-0.1.0-preview.apk"
-"$bt/zipalign" -c -P 16 4 "$out/RetroPhone-Research-0.1.0-preview.apk"
-sha256sum "$out/RetroPhone-Research-0.1.0-preview.apk"
+  --out "$out/$artifact" "$stage/aligned.apk"
+"$bt/apksigner" verify --min-sdk-version 29 --verbose --print-certs "$out/$artifact"
+"$bt/zipalign" -c -P 16 4 "$out/$artifact"
+sha256sum "$out/$artifact"

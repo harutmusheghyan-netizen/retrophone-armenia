@@ -17,12 +17,13 @@ import android.widget.*;
 import java.io.*;
 import java.util.*;
 import java.util.concurrent.*;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 public final class MainActivity extends Activity {
     private static final int BG=0xff101722, CARD=0xff1b2738, TEXT=0xffeef3f9, MUTED=0xffb0c0d6, GOLD=0xffedbf73, BLUE=0xffa3c9ff;
     private final ExecutorService worker=Executors.newSingleThreadExecutor();
     private LibraryStore db;private LinearLayout list;private EditText query;private TextView state,filter;private Button add,search,books;
-    private String only,pendingOcr="";private boolean busy=false;
+    private String only,pendingOcr="";private boolean busy=false;private Button cancel;private final AtomicBoolean cancelImport=new AtomicBoolean();
     @Override public void onCreate(Bundle stateBundle){
         super.onCreate(stateBundle);db=new LibraryStore(this);
         LinearLayout root=column();root.setBackgroundColor(BG);
@@ -47,6 +48,8 @@ public final class MainActivity extends Activity {
         query.setImeOptions(EditorInfo.IME_ACTION_SEARCH);root.addView(query,new LinearLayout.LayoutParams(-1,px(48)));
         search=button("Найти в книгах",true);root.addView(search,new LinearLayout.LayoutParams(-1,px(48)));
         state=label("Запуск…",14,MUTED);state.setPadding(0,px(5),0,px(7));root.addView(state);
+        cancel=button("Отменить добавление",false);cancel.setVisibility(View.GONE);root.addView(cancel,new LinearLayout.LayoutParams(-1,px(48)));
+        cancel.setOnClickListener(v->{cancelImport.set(true);cancel.setEnabled(false);state.setText("Останавливаю после текущей страницы…");});
         ScrollView scrolling=new ScrollView(this);list=column();scrolling.addView(list);root.addView(scrolling,new LinearLayout.LayoutParams(-1,0,1));
         setContentView(root);root.requestApplyInsets();
         add.setOnClickListener(v->chooseMode());search.setOnClickListener(v->runSearch());
@@ -70,7 +73,7 @@ public final class MainActivity extends Activity {
         b.setBackgroundTintList(ColorStateList.valueOf(primary?GOLD:CARD));return b;
     }
     private void ui(Runnable r){runOnUiThread(()->{if(!isFinishing()&&!isDestroyed())r.run();});}
-    private void setBusy(boolean value,String message){busy=value;add.setEnabled(!value);books.setEnabled(!value);search.setEnabled(!value);state.setText(message);}
+    private void setBusy(boolean value,String message){busy=value;add.setEnabled(!value);books.setEnabled(!value);search.setEnabled(!value);if(!value)cancel.setVisibility(View.GONE);state.setText(message);}
     private void chooseMode(){
         String[] modes={"Обычный файл / PDF с текстом","PDF-скан: русский","PDF-скан: հայերեն","PDF-скан: English"};
         String[] langs={"","rus","hye","eng"};
@@ -92,6 +95,7 @@ public final class MainActivity extends Activity {
     }
     private void importOne(Uri uri,String ocr){
         if(busy)return;
+        cancelImport.set(false);cancel.setEnabled(true);cancel.setVisibility(View.VISIBLE);
         list.removeAllViews();setBusy(true,ocr.isEmpty()?"Читаю книгу на телефоне…":"Распознаю PDF. Оставьте приложение открытым.");
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         worker.execute(()->{
@@ -103,18 +107,18 @@ public final class MainActivity extends Activity {
                 try(InputStream in=getContentResolver().openInputStream(uri);OutputStream out=new FileOutputStream(f)){
                     if(in==null)throw new IOException("Не удалось открыть выбранный файл.");
                     byte[] b=new byte[32768];int n,size=0;
-                    while((n=in.read(b))!=-1){size+=n;if(size>ReaderCore.MAX_FILE)throw new IOException("Размер файла больше 25 МБ.");out.write(b,0,n);}
+                    while((n=in.read(b))!=-1){ReaderCore.checkCancelled(cancelImport::get);size+=n;if(size>ReaderCore.MAX_FILE)throw new IOException("Размер файла больше 25 МБ.");out.write(b,0,n);}
                     if(size==0)throw new IOException("Выбран пустой файл.");
                 }
                 ReaderCore.Book b;
                 switch(type){
-                    case "pdf":b=PdfBook.read(this,f,filename,ocr,p->ui(()->state.setText("Обрабатываю PDF · страница "+p)));break;
+                    case "pdf":b=PdfBook.read(this,f,filename,ocr,(p,total)->ui(()->{if(!cancelImport.get())state.setText("Обрабатываю PDF · страница "+p+" из "+total);}), cancelImport::get);break;
                     case "epub":b=ReaderCore.epub(f,filename);break;
                     case "fb2":b=ReaderCore.fb2(f,filename);break;
                     case "txt":b=ReaderCore.txt(f,filename);break;
                     default:b=ReaderCore.exported(f);
                 }
-                final boolean inserted=db.add(ReaderCore.digest(f),b);
+                final boolean inserted=db.add(ReaderCore.digest(f),b,cancelImport::get);
                 ui(()->{
                     if(!inserted){setBusy(false,"Эта книга уже в библиотеке.");return;}
                     int textPages=locations(b).size();

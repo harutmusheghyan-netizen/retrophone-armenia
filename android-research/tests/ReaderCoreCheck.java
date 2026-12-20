@@ -44,6 +44,12 @@ public final class ReaderCoreCheck {
   ok(pdf.pieces.stream().anyMatch(x->x.number==6&&x.text.toLowerCase(Locale.ROOT).contains("curiouser and curiouser")),"Actual PDFBox Android extraction at page 6");
   try{PdfBook.read(c,new File(a[5]),"Scan",p->{});throw new AssertionError("A raster-only PDF must not claim text");}
   catch(IOException expected){ok(expected.getMessage().contains("язык OCR"),"Raster fallback explains OCR");}
-  System.out.println("PASS: Cyrillic/Armenian text, FB2, strict XML, original EPUB, 69-page PDF and raster-only notice, actual OCR JSON, physical locators and safe source");
+  java.util.concurrent.atomic.AtomicBoolean cancelled=new java.util.concurrent.atomic.AtomicBoolean(false);
+  try{PdfBook.read(c,new File(a[2]),"Cancel","",(page,total)->cancelled.set(true),cancelled::get);throw new AssertionError("Cancellation ignored");}
+  catch(InterruptedIOException expected){ok(cancelled.get(),"Cancellation checked between pages");}
+  SearchQuery plan=SearchQuery.build("shining tail","A");
+  ok(plan!=null&&plan.args[0].equals(" shining tail ")&&plan.args.length==4,"Query values bound");
+  Files.writeString(root.resolve("search-query.json"),new org.json.JSONObject().put("sql",plan.sql).put("args",plan.args).toString());
+  System.out.println("PASS: real local readers, existing OCR JSON, safe links and import cancellation");
  }
 }
