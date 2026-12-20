@@ -62,7 +62,7 @@ test('locale switching updates live UI and keeps original source text and drafts
  const job={key:'job',candidate:{fingerprint:'rev',title:'Manual original',name:'manual.txt',size:1024,license:null,metadataSource:'https://example.org/book',approvalEligible:true},state:'pending_review',error:'HTTP 429'};
  try{
   globalThis.document=doc;globalThis.localStorage={getItem:k=>prefs.get(k),setItem:(k,v)=>prefs.set(k,v)};globalThis.FormData=class{get(){return 'Nokia 3310';}};
-  globalThis.fetch=async path=>{calls.push(path);return {ok:true,status:200,json:async()=>path==='/api/status'?{library:{documents:2,chunks:5},queue:{pending_review:1},capabilities:{release:'4.0-beta.1',formats:{pdf:true,djvu:false},ocr:{pdf:true,languages:['eng']}},jobs:[job],sources:[{id:'loc',name:'Library of Congress'}],manualSources:[{id:'nokiaDesign',name:'Nokia Archive',url:'https://nokiadesignarchive.aalto.fi/about.html'}]}:path==='/api/search'?{results:[{title:'Original title',text:quote,locator:{type:'page',number:4},source:'https://example.org/book'}]}:path==='/api/web-search'?{results:[{kind:'web_text',title:'Web title',text:'Web evidence',source:'https://ru.wikipedia.org/wiki/Special:PermanentLink/42'}],errors:[]}:{unreviewed:[],observedDifferences:[]}};};
+  globalThis.fetch=async path=>{calls.push(path);return {ok:true,status:200,json:async()=>path==='/api/status'?{library:{documents:2,chunks:5},queue:{pending_review:1},capabilities:{release:'4.0-beta.1',formats:{pdf:true,djvu:false},ocr:{pdf:true,languages:['eng']}},jobs:[job],sources:[{id:'loc',name:'Library of Congress'}],manualSources:[{id:'nokiaDesign',name:'Nokia Archive',url:'https://nokiadesignarchive.aalto.fi/about.html'}]}:path==='/api/search'?{results:[{title:'Original title',text:quote,locator:{type:'page',number:4},source:'https://example.org/book'}]}:path==='/api/adaptive-search'?{results:[{kind:'web_text',title:'Web title',text:'Web evidence',source:'https://ru.wikipedia.org/wiki/Special:PermanentLink/42'}],errors:[],attempts:[{sourceName:'Crossref'},{sourceName:'Wikipedia'}]}:{unreviewed:[],observedDifferences:[]}};};
   await import('./panel/panel.js?locale-fixture');
   await new Promise(r=>setImmediate(r));
   assert.equal(doc.documentElement.lang,'hy');assert.equal(heading.textContent,messages.hy.heading);assert.ok(ids.capabilities.textContent.includes('DJVU · '+messages.hy.missingLocal));
@@ -82,10 +82,10 @@ test('locale switching updates live UI and keeps original source text and drafts
   ids.language.value='ru';ids.language.events.change();
   assert.equal(doc.documentElement.lang,'ru');assert.match(ids.results.textContent,/Страница 4/);assert.ok(ids.results.textContent.includes(quote));
   assert.equal(calls.length,before);
-  assert.ok(!calls.includes('/api/web-search'));
+  assert.ok(!calls.includes('/api/adaptive-search'));
   ids['search-web'].checked=true;
   ids.search.onsubmit({preventDefault(){}});await new Promise(r=>setImmediate(r));
-  assert.deepEqual(calls.slice(before),['/api/search','/api/web-search']);
+  assert.deepEqual(calls.slice(before),['/api/search','/api/adaptive-search']);
   assert.ok(ids.results.textContent.includes(quote)&&ids.results.textContent.includes('Web evidence'));
   assert.ok(ids.results.textContent.includes(messages.ru.webPassage));
  }finally{for(const [key,value] of Object.entries(old)){if(value===undefined)delete globalThis[key];else globalThis[key]=value;}}

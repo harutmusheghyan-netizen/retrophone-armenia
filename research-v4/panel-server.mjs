@@ -9,6 +9,7 @@ import {manualSourceDirectory} from './source-directory.mjs';
 import {discoverIntoQueue,inspectIntoQueue,runAcquisitionBatch} from './acquisition-worker.mjs';
 import {researchSpecificationReport} from './evidence-report.mjs';
 import {searchOpenWeb} from './web-source-search.mjs';
+import {adaptiveSourceSearch} from './adaptive-source-search.mjs';
 const assets={'/':['index.html','text/html; charset=utf-8'],'/panel.css':['panel.css','text/css; charset=utf-8'],'/panel.js':['panel.js','text/javascript; charset=utf-8'],'/i18n.mjs':['i18n.mjs','text/javascript; charset=utf-8']};
 const security={'cache-control':'no-store','x-content-type-options':'nosniff','x-frame-options':'DENY','content-security-policy':"default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",'referrer-policy':'no-referrer'};
 function json(res,status,body){res.writeHead(status,{...security,'content-type':'application/json; charset=utf-8'});res.end(JSON.stringify(body));}
@@ -17,7 +18,7 @@ async function body(req){
  for await(const chunk of req){size+=chunk.length;if(size>16000)throw Error('Request too large');chunks.push(chunk);}
  return JSON.parse(Buffer.concat(chunks).toString('utf8'));
 }
-export function createLibraryPanel({library,queue,token,port=8765,capabilities=null,discover=discoverInternational,archiveDiscover=discoverIntoQueue,archiveInspect=inspectIntoQueue,runBatch=runAcquisitionBatch,webSearch=searchOpenWeb}={}){
+export function createLibraryPanel({library,queue,token,port=8765,capabilities=null,discover=discoverInternational,archiveDiscover=discoverIntoQueue,archiveInspect=inspectIntoQueue,runBatch=runAcquisitionBatch,webSearch=searchOpenWeb,adaptiveSearch=adaptiveSourceSearch}={}){
  if(!library||!queue||typeof token!=='string'||token.length<24||!Number.isInteger(port)||port<1024||port>65535)throw Error('Private panel requires a strong operator token and local stores');
  const host='127.0.0.1:'+port,origin='http://'+host,expected=Buffer.from('Basic '+Buffer.from('operator:'+token).toString('base64'));
  let busy=false, webBusy=false;
@@ -37,9 +38,9 @@ export function createLibraryPanel({library,queue,token,port=8765,capabilities=n
    if(req.method!=='POST'||req.headers.origin!==origin||req.headers['x-library-ui']!=='1'||!/^application\/json(?:;|$)/.test(req.headers['content-type']??''))return json(res,403,{error:'Invalid request',code:'INVALID_REQUEST'});
    const args=await body(req);
    if(path==='/api/search')return json(res,200,{results:await semanticSearch((q,n)=>library.search(q,n),args.query,{limit:20})});
-   if(path==='/api/web-search'){
+   if(path==='/api/web-search'||path==='/api/adaptive-search'){
     if(webBusy)return json(res,409,{error:'Operation in progress',code:'BUSY'});
-    webBusy=true;try{return json(res,200,await webSearch(args.query,{language:args.language}));}finally{webBusy=false;}
+    webBusy=true;try{const lookup=path==='/api/adaptive-search'?adaptiveSearch:webSearch;return json(res,200,await lookup(args.query,{language:args.language}));}finally{webBusy=false;}
    }
    if(path==='/api/evidence')return json(res,200,await researchSpecificationReport(library,args.model));
    if(busy)return json(res,409,{error:'Operation in progress',code:'BUSY'});

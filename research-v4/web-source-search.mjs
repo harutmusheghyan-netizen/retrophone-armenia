@@ -17,7 +17,8 @@ async function request(host,params,fetcher,signal){
  if(result.error)throw Error('Source unavailable');return result;
 }
 function passage(text,query){
- const q=new Set(tokenizeTerms(query));
+ const ordered=tokenizeTerms(query),q=new Set(ordered);
+ const pairs=ordered.slice(1).map((t,i)=>ordered[i]+' '+t);
  if(!q.size)return '';
  let best='',top=0;
  for(const line of text.split(/\r?\n/)){
@@ -27,10 +28,12 @@ function passage(text,query){
    let value=chars.slice(offset,offset+245).join('');
    if(offset+245<chars.length)value=value.replace(/\s+\S*$/u,'')+'…';
    if(offset>0)value='…'+value.replace(/^\S*\s+/u,'');
-   const terms=new Set(tokenizeTerms(value));
+   const sequence=tokenizeTerms(value),terms=new Set(sequence);
+   const adjacent=new Set(sequence.slice(1).map((t,i)=>sequence[i]+' '+t));
    const count=[...q].filter(t=>terms.has(t)).length;
    if(!count)continue;
-   const score=count+(value.toLowerCase().includes(query.toLowerCase())?1:0)+value.length/2000;
+   const pairing=pairs.filter(pair=>adjacent.has(pair)).length;
+   const score=count+pairing*0.75+(value.toLowerCase().includes(query.toLowerCase())?1.5:0)+value.length/2000;
    if(score>top){top=score;best=value;}
    if(offset+245>=chars.length)break;
   }

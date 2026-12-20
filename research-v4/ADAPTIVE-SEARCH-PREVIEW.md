@@ -1,0 +1,7 @@
+# Adaptive open-source lookup (local Preview)
+
+- RU: Включите «Также искать в открытых источниках». Поисковик определяет тип запроса по словам: статьи → Crossref, книги → Open Library, архивы → Library of Congress; технические и общие вопросы → Википедия. Если первый ответ пуст, недоступен или не совпадает по ключевым словам, выполняется один повтор: запрос короче, другой язык Википедии или другой источник. Это правила, а не полный машинный перевод.
+- HY: Ընտրեք «Որոնել նաև բաց աղբյուրներում»։ Հարցման տեսակից կախված՝ համակարգը դիմում է գիտական, գրքային կամ արխիվային կատալոգի, կամ Վիքիպեդիայի։ Եթե համապատասխան արդյունք չկա, համակարգը մեկ անգամ կրկնում է որոնումը՝ պարզեցված հարցմամբ, այլ լեզվով կամ այլ աղբյուրում։
+- EN: Select “Also search open sources”. Article, book and archive queries go first to Crossref, Open Library and Library of Congress, respectively. Technical and general queries start with Wikipedia. A missing, irrelevant or unavailable result can trigger one shorter query, language switch or alternate source. Rules do not translate general prose.
+
+Catalog cards are not full text. Wikipedia passages are not verified facts. The route does not search the entire web, follow arbitrary links, download documents, change the database, or publish anything. External queries are sent only when enabled by the operator. The local search path and the existing explicit Wikipedia API are unchanged. This is not installed on the live MCP service.

@@ -45,3 +45,9 @@ test('local searches do not call the external provider; web route requires opera
   assert.equal(r.status,200);assert.equal((await r.json()).results.length,1);assert.equal(calls.length,2);
  }finally{await new Promise(r=>s.close(r));}
 });
+
+test('web excerpts favor matching phrases over separate words',async()=>{
+ const fetcher=async u=>u.searchParams.has('list')?Response.json({query:{search:[{pageid:42}]}}):Response.json({query:{pages:[{pageid:42,title:'Example',revisions:[{revid:44}],extract:'The Wright brothers took a flight that was not the first. It was a long journey by the Wright brothers.\nThe Wright brothers made the first flight in this test on the official trial date.'}]}});
+ const r=await searchOpenWeb('Wright brothers first flight',{language:'en',fetcher});
+ assert.match(r.results[0].text,/made the first flight/);
+});
