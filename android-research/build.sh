@@ -1,0 +1,64 @@
+#!/usr/bin/env bash
+set -euo pipefail
+root=$(cd "$(dirname "$0")" && pwd)
+cd "$root"
+: "${ANDROID_JAR:?Set ANDROID_JAR to Android SDK platform 35 android.jar}"
+: "${ANDROID_BUILD_TOOLS:?Set ANDROID_BUILD_TOOLS to build-tools 35.0.0 directory}"
+: "${DEPENDENCIES:?Set DEPENDENCIES to the pinned dependency folder}"
+: "${RETROPHONE_KEYSTORE:?Set the path to your own preview signing keystore}"
+: "${RETROPHONE_KEY_PASSWORD:?Export the signing keystore password separately}"
+export RETROPHONE_KEY_PASSWORD
+out="${OUT_DIR:-$root/build}"
+mkdir -p "$out"
+stage=$(mktemp -d "$out/work.XXXXXX")
+trap 'rm -rf "$stage"' EXIT
+bt=$ANDROID_BUILD_TOOLS
+deps=$DEPENDENCIES
+mkdir -p "$stage/classes" "$stage/dex" "$stage/assets/tessdata" "$stage/native"
+unzip -qo "$deps/pdfbox.aar" 'classes.jar' 'assets/*' -d "$stage"
+if test -d "$root/assets"; then cp -a "$root/assets/." "$stage/assets/"; fi
+unzip -p "$deps/tesseract.aar" classes.jar > "$stage/tess-api.jar"
+for lang in eng rus hye; do cp "$deps/$lang.traineddata" "$stage/assets/tessdata/"; done
+for abi in arm64-v8a armeabi-v7a; do
+ mkdir -p "$stage/native/lib/$abi"
+ for lib in jpeg leptonica pngx tesseract; do unzip -p "$deps/tesseract.aar" "jni/$abi/lib$lib.so" > "$stage/native/lib/$abi/lib$lib.so"; done
+done
+# ECJ uses the host JRT for Java language supertypes (including lambda metafactories).
+# Remove overlapping Java packages from SDK stubs for compilation only; D8 receives the original SDK.
+python3 - "$ANDROID_JAR" "$stage/android-compile.jar" <<'SDK'
+import sys,zipfile
+prefix=('java/','javax/xml/','javax/crypto/','javax/net/','javax/security/','javax/sql/','org/w3c/dom/','org/xml/sax/')
+with zipfile.ZipFile(sys.argv[1]) as a, zipfile.ZipFile(sys.argv[2],'w',zipfile.ZIP_DEFLATED) as b:
+ for n in a.namelist():
+  if n.endswith('.class') and not n.startswith(prefix): b.writestr(n,a.read(n))
+SDK
+java -jar "$deps/ecj.jar" -source 1.8 -target 1.8 -proc:none -nowarn \
+  -classpath "$stage/android-compile.jar:$stage/classes.jar:$stage/tess-api.jar" -d "$stage/classes" \
+  $(find src -name '*.java' -type f | LC_ALL=C sort)
+jar_files=()
+for x in bcprov bcpkix bcutil; do
+  python3 - "$deps/$x.jar" "$stage/$x.jar" <<'PY'
+import sys,zipfile
+with zipfile.ZipFile(sys.argv[1]) as a, zipfile.ZipFile(sys.argv[2],'w',zipfile.ZIP_DEFLATED) as b:
+ for n in a.namelist():
+  if n.endswith('.class') and not n.startswith('META-INF/versions/') and n!='module-info.class':
+   b.writestr(n,a.read(n))
+PY
+  jar_files+=("$stage/$x.jar")
+done
+classes=()
+while IFS= read -r -d '' c; do classes+=("$c"); done < <(find "$stage/classes" -type f -name '*.class' -print0)
+"$bt/d8" --release --min-api 29 --lib "$ANDROID_JAR" --output "$stage/dex" \
+  "${classes[@]}" "$stage/classes.jar" "$stage/tess-api.jar" "${jar_files[@]}"
+"$bt/aapt2" compile --dir res -o "$stage/res.zip"
+"$bt/aapt2" link --manifest AndroidManifest.xml -I "$ANDROID_JAR" --auto-add-overlay \
+  -A "$stage/assets" -o "$stage/base.apk" "$stage/res.zip"
+( cd "$stage/dex"; zip -q -u "$stage/base.apk" classes*.dex )
+( cd "$stage/native"; zip -q -9 -r "$stage/base.apk" lib )
+"$bt/zipalign" -f -P 16 4 "$stage/base.apk" "$stage/aligned.apk"
+"$bt/apksigner" sign --ks "$RETROPHONE_KEYSTORE" --ks-key-alias retrophone-preview \
+  --ks-pass env:RETROPHONE_KEY_PASSWORD --key-pass env:RETROPHONE_KEY_PASSWORD \
+  --out "$out/RetroPhone-Research-0.1.0-preview.apk" "$stage/aligned.apk"
+"$bt/apksigner" verify --min-sdk-version 29 --verbose --print-certs "$out/RetroPhone-Research-0.1.0-preview.apk"
+"$bt/zipalign" -c -P 16 4 "$out/RetroPhone-Research-0.1.0-preview.apk"
+sha256sum "$out/RetroPhone-Research-0.1.0-preview.apk"
