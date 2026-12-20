@@ -7,6 +7,7 @@ cd "$root"
 : "${DEPENDENCIES:?Set DEPENDENCIES to the pinned dependency folder}"
 : "${RETROPHONE_KEYSTORE:?Set the path to your own preview signing keystore}"
 : "${RETROPHONE_KEY_PASSWORD:?Export the signing keystore password separately}"
+: "${GUTENBERG_CATALOG:?Set path to the official Project Gutenberg CSV snapshot}"
 export RETROPHONE_KEY_PASSWORD
 out="${OUT_DIR:-$root/build}"
 manifest="${ANDROID_MANIFEST:-$root/AndroidManifest.xml}"
@@ -20,6 +21,7 @@ deps=$DEPENDENCIES
 mkdir -p "$stage/classes" "$stage/dex" "$stage/assets/tessdata" "$stage/native"
 unzip -qo "$deps/pdfbox.aar" 'classes.jar' 'assets/*' -d "$stage"
 if test -d "$root/assets"; then cp -a "$root/assets/." "$stage/assets/"; fi
+python3 "$root/scripts/gutenberg_catalog.py" "$GUTENBERG_CATALOG" "$stage/assets/gutenberg-titles.tsv.gz"
 unzip -p "$deps/tesseract.aar" classes.jar > "$stage/tess-api.jar"
 for lang in eng rus hye; do cp "$deps/$lang.traineddata" "$stage/assets/tessdata/"; done
 for abi in ${NATIVE_ABIS:-arm64-v8a armeabi-v7a}; do

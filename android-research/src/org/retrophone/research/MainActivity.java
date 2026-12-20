@@ -25,6 +25,9 @@ public final class MainActivity extends Activity {
     private final ExecutorService reader=Executors.newSingleThreadExecutor();
     private final ExecutorService network=Executors.newSingleThreadExecutor();
     private Future<?> webJob;
+    // Accessed only on the serial network worker. Never persisted or sent with a phrase.
+    private int cachedGutenbergId;
+    private String cachedGutenbergText;
     private int viewGeneration;
     private LibraryStore db;private LinearLayout list;private EditText query;private TextView state,filter,searchState;private Button add,search,books;
     private String only,pendingOcr="";private boolean busy=false;private Button cancel;private final AtomicBoolean cancelImport=new AtomicBoolean();
@@ -196,12 +199,12 @@ public final class MainActivity extends Activity {
         if(q.isEmpty()){message("Введите вопрос для поиска в интернете.");return;}
         if(!getPreferences(MODE_PRIVATE).getBoolean("webNoticeAccepted",false)){
             new AlertDialog.Builder(this).setTitle("Поиск в открытых источниках")
-                .setMessage("Поиск отправляет введённый запрос в выбранный веб-сервис. Книги, файлы и локальный индекс не передаются.")
+                .setMessage("Некоторые источники получают введённый запрос. В Project Gutenberg поиск названия и фразы выполняется на телефоне; по сети загружается только выбранная книга. Ваши файлы и локальный индекс не передаются.")
                 .setNegativeButton("Отмена",null).setPositiveButton("Искать",(d,w)->{
                     getPreferences(MODE_PRIVATE).edit().putBoolean("webNoticeAccepted",true).apply();
-                    fetchInternet(q,GlobalSearch.Mode.WIKI);
+                    fetchInternet(q,null);
                 }).show();
-        }else fetchInternet(q,GlobalSearch.Mode.WIKI);
+        }else fetchInternet(q,null);
     }
     private void openPublicLink(String url){
         if(ReaderCore.safeSource(url).isEmpty()){message("Ссылка недоступна.");return;}
@@ -213,18 +216,22 @@ public final class MainActivity extends Activity {
         if(webJob!=null)webJob.cancel(true);
         InputMethodManager im=(InputMethodManager)getSystemService(INPUT_METHOD_SERVICE);
         if(im!=null)im.hideSoftInputFromWindow(query.getWindowToken(),0);
-        list.removeAllViews();message("Ищу в "+mode.source+"…");
+        list.removeAllViews();message(mode==null?"Выберите, где искать:":"Ищу в "+mode.source+"…");
         Button wiki=button("Справка · Википедия",mode==GlobalSearch.Mode.WIKI);
         Button texts=button("Найти книгу и искать внутри · Викитека",mode==GlobalSearch.Mode.BOOKS);
+        Button gutenberg=button("Найти книгу и искать внутри · Gutenberg",mode==GlobalSearch.Mode.GUTENBERG);
         Button lib=button("Карточки книг · Open Library",mode==GlobalSearch.Mode.LIBRARY);
         Button paper=button("Статьи · Crossref",mode==GlobalSearch.Mode.PAPER);
         Button browser=button("Весь интернет · открыть браузер",false);
         wiki.setOnClickListener(v->fetchInternet(q,GlobalSearch.Mode.WIKI));
         texts.setOnClickListener(v->fetchInternet(q,GlobalSearch.Mode.BOOKS));
+        gutenberg.setOnClickListener(v->fetchInternet(q,GlobalSearch.Mode.GUTENBERG));
         lib.setOnClickListener(v->fetchInternet(q,GlobalSearch.Mode.LIBRARY));
         paper.setOnClickListener(v->fetchInternet(q,GlobalSearch.Mode.PAPER));
         browser.setOnClickListener(v->openPublicLink(GlobalSearch.browserUrl(q)));
-        list.addView(wiki);list.addView(texts);list.addView(lib);list.addView(paper);list.addView(browser);
+        list.addView(wiki);list.addView(texts);list.addView(gutenberg);list.addView(lib);list.addView(paper);list.addView(browser);
+        if(mode==null)return;
+        if(mode==GlobalSearch.Mode.GUTENBERG){showGutenbergCatalog(q,gen);return;}
         webJob=network.submit(()->{
             try{
                 List<GlobalSearch.Hit> hits=GlobalSearch.search(q,mode);
@@ -251,17 +258,78 @@ public final class MainActivity extends Activity {
             }
         });
     }
+    private void showGutenbergCatalog(String q,int gen){
+        webJob=network.submit(()->{
+            try(InputStream in=getAssets().open(GutenbergBooks.INDEX)){
+                List<GutenbergBooks.Book> hits=GutenbergBooks.discover(in,q);
+                ui(()->{
+                    if(gen!=viewGeneration)return;
+                    message(hits.isEmpty()?"Нет совпадений в каталоге. Введите название или автора на языке издания.":"Project Gutenberg · найдено: "+hits.size());
+                    for(GutenbergBooks.Book b:hits){
+                        LinearLayout card=sourceCard();
+                        card.addView(label(b.title,16,GOLD));
+                        card.addView(label("Project Gutenberg · №"+b.id+" · "+b.language,13,MUTED));
+                        if(!b.author.isEmpty())card.addView(label(b.author,15,TEXT));
+                        Button inside=button("Искать внутри книги",true);card.addView(inside);
+                        inside.setOnClickListener(v->askPhrase(b.title,p->insideGutenberg(b,p,q)));
+                        Button open=button("Открыть карточку издания",false);card.addView(open);
+                        open.setOnClickListener(v->openPublicLink(b.url()));appendSourceCard(card);
+                    }
+                });
+            }catch(Exception e){ui(()->{if(gen==viewGeneration)message("Не удалось открыть каталог Project Gutenberg.");});}
+        });
+    }
+    private LinearLayout sourceCard(){
+        LinearLayout card=column();card.setBackground(background(CARD));card.setPadding(px(12),px(8),px(12),px(8));return card;
+    }
+    private void appendSourceCard(LinearLayout card){
+        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.topMargin=px(8);list.addView(card,lp);
+    }
+    private void insideGutenberg(GutenbergBooks.Book book,String phrase,String q){
+        final int gen=++viewGeneration;
+        if(webJob!=null)webJob.cancel(true);
+        list.removeAllViews();message("Загружаю выбранный текст и ищу фразу…");
+        list.addView(label(book.title,16,TEXT));
+        Button again=button("Другая фраза в этой книге",true);list.addView(again);
+        again.setOnClickListener(v->askPhrase(book.title,p->insideGutenberg(book,p,q)));
+        Button back=button("К списку книг",false);list.addView(back);
+        back.setOnClickListener(v->fetchInternet(q,GlobalSearch.Mode.GUTENBERG));
+        Button open=button("Открыть книгу в Project Gutenberg",false);list.addView(open);
+        open.setOnClickListener(v->openPublicLink(book.url()));
+        webJob=network.submit(()->{
+            try{
+                if(cachedGutenbergText==null||cachedGutenbergId!=book.id){
+                    String body=GutenbergBooks.download(book);
+                    cachedGutenbergText=body;cachedGutenbergId=book.id;
+                }
+                List<GutenbergBooks.Passage> hits=GutenbergBooks.search(cachedGutenbergText,phrase);
+                ui(()->{
+                    if(gen!=viewGeneration)return;
+                    message(hits.isEmpty()?"Фраза не найдена в тексте выбранного издания. Попробуйте более короткую фразу.":"Абзацев с совпадениями: "+hits.size()+(hits.size()==10?" (первые 10)":""));
+                    for(GutenbergBooks.Passage h:hits){
+                        LinearLayout card=sourceCard();
+                        card.addView(label("Абзац "+h.paragraph+" в электронной версии · без номера страницы",13,GOLD));
+                        card.addView(label(h.text,16,TEXT));appendSourceCard(card);
+                    }
+                });
+            }catch(GutenbergBooks.Unavailable e){ui(()->{if(gen==viewGeneration)message(e.getMessage());});}
+            catch(Exception e){ui(()->{if(gen==viewGeneration)message("Не удалось загрузить текст. Попробуйте ещё раз или откройте источник.");});}
+        });
+    }
     private void askBookPhrase(WikisourceBooks.Work book,String originalQuery){
+        askPhrase(book.title,p->insideBook(book,p,originalQuery));
+    }
+    private void askPhrase(String title,java.util.function.Consumer<String> onSearch){
         EditText field=new EditText(this);field.setSingleLine(true);field.setHint("Слово или фраза");
         field.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(150)});
         field.setInputType(InputType.TYPE_CLASS_TEXT);
-        AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Искать в книге").setMessage(book.title)
+        AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Искать в книге").setMessage(title)
             .setView(field).setNegativeButton("Отмена",null).setPositiveButton("Найти",null).create();
         dialog.setOnShowListener(v->{
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(w->{
                 String phrase=field.getText().toString().trim();
                 if(ReaderCore.terms(phrase,1).isEmpty()){field.setError("Введите слово или фразу");return;}
-                dialog.dismiss();insideBook(book,phrase,originalQuery);
+                dialog.dismiss();onSearch.accept(phrase);
             });
             field.requestFocus();
             if(dialog.getWindow()!=null)dialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE);
@@ -352,7 +420,7 @@ public final class MainActivity extends Activity {
             "1. Для проверки введите Curiouser and curiouser: откроется страница 6 примера «Алиса».\n\n"+
             "2. Нажмите «Добавить книгу» и выберите PDF с текстом, EPUB, FB2 или TXT. Поддерживается и JSON из команды export настольного поисковика.\n\n"+
             "3. Введите слово или фразу и нажмите «Найти в книгах». Результат покажет фрагмент и место в книге.\n\n"+
-            "Интернет не нужен. Для PDF-скана при добавлении выберите язык OCR. DjVu и результаты полного распознавания с компьютера добавляются через JSON. Кнопка «В интернете» ищет в открытых источниках. Внешним сервисам передаётся только введённый запрос. Файлы до 25 МБ.")
+            "Интернет не нужен. Для PDF-скана при добавлении выберите язык OCR. DjVu и результаты полного распознавания с компьютера добавляются через JSON. Кнопка «В интернете» ищет в открытых источниках. Для Gutenberg телефон загружает выбранный текст и ищет в нём на устройстве. Файлы до 25 МБ.")
             .setPositiveButton("Понятно",null).show();
     }
     @Override protected void onDestroy(){if(webJob!=null)webJob.cancel(true);network.shutdownNow();reader.shutdown();worker.shutdown();super.onDestroy();}

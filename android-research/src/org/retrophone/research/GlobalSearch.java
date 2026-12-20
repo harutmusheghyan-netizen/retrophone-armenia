@@ -11,6 +11,7 @@ final class GlobalSearch {
     enum Mode {
         WIKI("Википедия", "Справочная статья"),
         BOOKS("Викитека", "Открытый текст"),
+        GUTENBERG("Project Gutenberg", "Каталог текстовых изданий"),
         LIBRARY("Open Library", "Карточка книги"),
         PAPER("Crossref", "Библиографическая запись");
         final String source,kind;
@@ -44,6 +45,7 @@ final class GlobalSearch {
     static List<Hit> search(String input,Mode mode)throws IOException,JSONException{return search(input,mode,GlobalSearch::fetch);}
     static List<Hit> search(String input,Mode mode,Transport transport)throws IOException,JSONException{
         String q=checked(input),escaped=enc(q),lang=wikiLanguage(q);
+        if(mode==Mode.GUTENBERG)throw new IllegalArgumentException("Use local Gutenberg catalog");
         if(mode==Mode.BOOKS)return WikisourceBooks.discover(q,transport);
         String base="";
         URL endpoint;
@@ -100,7 +102,7 @@ final class GlobalSearch {
         c.setRequestMethod("GET");c.setConnectTimeout(6500);c.setReadTimeout(7500);
         c.setInstanceFollowRedirects(false);c.setUseCaches(false);
         c.setRequestProperty("Accept","application/json");c.setRequestProperty("Accept-Encoding","identity");
-        c.setRequestProperty("User-Agent","RetroPhoneResearchAndroid/0.1.3 (https://github.com/harutmusheghyan-netizen/retrophone-armenia)");
+        c.setRequestProperty("User-Agent","RetroPhoneResearchAndroid/0.1.4 (https://github.com/harutmusheghyan-netizen/retrophone-armenia)");
         try{
             if(c.getResponseCode()!=200)throw new IOException("Сервис временно недоступен.");
             try(InputStream in=c.getInputStream()){

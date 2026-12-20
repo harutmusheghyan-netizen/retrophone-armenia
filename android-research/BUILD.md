@@ -1,5 +1,5 @@
-# RetroPhone Research for Android · 0.1.1 Preview
-Standalone native app. No INTERNET or storage-wide permission, no live MCP integration.
+# RetroPhone Research for Android · 0.1.4 Preview
+Standalone native app. INTERNET permission for user-selected sources, no storage-wide permission, no live MCP integration.
 Minimum SDK 29, target SDK 35. The APK includes ARM64 and ARMv7, plus offline English, Russian and Armenian Tesseract models. New PDF scan OCR is local; original DjVu is not decoded by the app. A desktop JSON export preserves the original page and OCR flag. Local OCR does not resume after process death; the computer engine remains the option for that workflow.
 
 Build locally with JRE 21, Android SDK platform 35 and build-tools 35.0.0, Python 3 and ZIP tools. Place these pinned upstream artifacts in the dependency directory:
@@ -17,3 +17,11 @@ Set the environment variables in `build.sh`. Use your own signing key, alias `re
 0.1.2 makes searching independent of background import, adds a one-touch offline sample and book title results, and keeps the search control beside the query above the keyboard. The optional AndroidManifest.preview2.xml gives a side-by-side package for a preview signed with an unrelated key. Its database is intentionally separate. To update the original application, the primary manifest must be signed with the original certificate.
 
 0.1.3 adds opt-in HTTPS lookups in Wikimedia, Open Library and Crossref, plus a separate in-work phrase lookup for public Wikisource editions. Books, scans and local indexes are never sent by these requests. jsoup 1.24.1 (MIT) is used for inert parsing of Wikisource article HTML only; package it as jsoup.jar in the pinned dependency directory. `tests/GlobalSearchCheck.java` and `tests/WikisourceBooksCheck.java` can run on a host JVM with the same Java request/parse code; live mode requires HTTPS access.
+
+### 0.1.4: Project Gutenberg
+
+Download the [official CSV snapshot](https://www.gutenberg.org/cache/epub/feeds/pg_catalog.csv) separately and set GUTENBERG_CATALOG to its absolute path before building. The build makes a reproducible compressed title/author/language index from that snapshot; it does not crawl the website. The 0.1.4 test APK snapshot contains 78,572 textual records. These are catalog records and do not guarantee text availability.
+
+Internet search now opens a source chooser without sending a query. In Project Gutenberg, title and author are searched on the device. The app requests only the selected ebook ID's machine-readable rights record and, when explicitly marked public domain in the USA, its open UTF-8 TXT from one of the [listed mirrors](https://www.gutenberg.org/dirs/MIRRORS.ALL). Books over 5 MB, unknown rights, unpublished TXT, and unsupported encodings are not treated as fully searched. The app excludes the Gutenberg boilerplate and rejects incomplete files. No local file, title query, or phrase is sent by this mode. One text is kept in memory only. Search shows up to 10 matching paragraphs and a link to the exact ebook ID. This TXT version cannot be cited by print page. Availability and rights may differ by country; see [Project Gutenberg terms](https://www.gutenberg.org/policy/terms_of_use.html).
+
+Tested on the host with live requests for Alice (ebook 11) and Pride and Prejudice (ebook 1342), title/author ranking, exact phrase across a wrapped line, wrong-ID and restricted rights, missing rights, incomplete text, boilerplate removal, and mirror fallback. Physical Android verification is separate. Use AndroidManifest.preview2.xml and the same Preview certificate to upgrade 0.1.2 or 0.1.3 without erasing its library.
