@@ -13,7 +13,7 @@ export async function inspectBetaRuntime({runner=probe}={}){
  const [python,pdf,djvu,raster,tess]=await Promise.all([
   runner('python3',['--version'],/Python 3\./i),
   runner('pdftotext',['-v'],/pdftotext version/i),
-  runner('djvutxt',['--help'],/djvutxt/i),
+  runner('djvused',['--help'],/djvused/i),
   runner('pdftoppm',['-v'],/pdftoppm version/i),
   runner('tesseract',['--list-langs'],/List of available languages/i)
  ]);

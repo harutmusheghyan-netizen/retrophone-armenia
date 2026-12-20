@@ -38,11 +38,18 @@ export async function extractDocument(bytes,format,{approved=false,run=command,o
   let sections;
   if(format==='epub'||format==='fb2')sections=JSON.parse(await run('python3',['-I',XML,format,file]));
   else {
-   const raw=await (format==='pdf'?run('pdftotext',['-enc','UTF-8',file,'-']):run('djvutxt',[file]));
+   // Unlike djvutxt, djvused preserves the slots of pages without text.
+   let expectedPages;
+   if(format==='djvu'){
+    const count=(await run('djvused',[file,'-e','n'])).trim();
+    if(!/^[1-9]\d{0,3}$/.test(count)||Number(count)>2000)throw Error('Invalid DjVu page count');
+    expectedPages=Number(count);
+   }
+   const raw=await (format==='pdf'?run('pdftotext',['-enc','UTF-8',file,'-']):run('djvused',[file,'-e','select; print-pure-txt']));
    const pages=raw.split('\f');
-   // pdftotext emits page separators; DjVu text may not have explicit separators.
    if(pages.at(-1)==='')pages.pop();
-   sections=pages.map((text,i)=>({text:text.trim(),locator:format==='pdf'||pages.length>1?{type:'page',number:i+1}:{type:'document',number:1}}));
+   if(expectedPages!==undefined&&pages.length!==expectedPages)throw Error('DjVu page count and text positions disagree');
+   sections=pages.map((text,i)=>({text:(format==='djvu'?text.replace(/[\x0b\x1d-\x1f]/g,' '):text).trim(),locator:{type:'page',number:i+1}}));
   }
   if(!Array.isArray(sections)||sections.length>2000||sections.some(s=>typeof s.text!=='string'||!s.locator))throw Error('Invalid extraction');
   // Blank pages in a mixed PDF are OCR candidates; nonempty text is never overwritten.

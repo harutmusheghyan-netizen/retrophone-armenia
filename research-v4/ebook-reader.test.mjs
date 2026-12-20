@@ -49,9 +49,15 @@ test('real PDF extraction and page provenance',{skip:!has('pdftotext')},async()=
  assert.match(r.sections[0].text,/Nokia 3310 battery/);
  assert.deepEqual(r.sections[0].locator,{type:'page',number:1});
 });
-test('DJVU adapter routes to native parser and preserves page separators (mock)',async()=>{
- const r=await extractDocument(Buffer.from('AT&TFORMdummy'),'djvu',{approved:true,run:async(tool,args)=>{assert.equal(tool,'djvutxt');assert.match(args[0],/document\.djvu$/);return 'First\fSecond\f';}});
- assert.equal(r.sections[1].locator.number,2);
+test('DJVU preserves physical page positions across blank pages',async()=>{
+ const r=await extractDocument(Buffer.from('AT&TFORMdummy'),'djvu',{approved:true,run:async(tool,args)=>{
+  assert.equal(tool,'djvused');assert.match(args[0],/document\.djvu$/);
+  return args[2]==='n'?'3\n':'\fSecond\fThird\f';
+ }});
+ assert.deepEqual(r.sections.map(x=>x.locator.number),[2,3]);
+});
+test('DJVU refuses mismatched page break counts',async()=>{
+ await assert.rejects(extractDocument(Buffer.from('AT&TFORMdummy'),'djvu',{approved:true,run:async(_,args)=>args[2]==='n'?'3\n':'First\fThird\f'}),/page count and text positions disagree/);
 });
 test('blank PDF signals OCR requirement without fabricating facts',async()=>{
  const r=await extractDocument(pdf(),'pdf',{approved:true,run:async()=> '\f'});

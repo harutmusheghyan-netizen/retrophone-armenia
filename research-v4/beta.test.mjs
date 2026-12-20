@@ -13,7 +13,7 @@ async function freePort(){const s=createServer();s.listen(0,'127.0.0.1');await o
 async function temp(fn){const dir=await mkdtemp(join(tmpdir(),'research-beta-'));try{return await fn(dir);}finally{await rm(dir,{recursive:true,force:true});}}
 test('doctor reports only available parser/OCR tools and never returns raw paths or output',async()=>{
  const calls=[];
- const caps=await inspectBetaRuntime({runner:async(name,args)=>{calls.push(name);return {available:name!=='djvutxt',output:name==='tesseract'?'List of available languages in /private/path (2):\neng\nhye\n':''};}});
+ const caps=await inspectBetaRuntime({runner:async(name,args)=>{calls.push(name);return {available:name!=='djvused',output:name==='tesseract'?'List of available languages in /private/path (2):\neng\nhye\n':''};}});
  assert.equal(calls.length,5);assert.equal(caps.sqlite,true);assert.equal(caps.formats.djvu,false);assert.deepEqual(caps.ocr.languages,['eng','hye']);assert.equal(caps.ocr.djvu,false);assert.ok(!JSON.stringify(caps).includes('/private/path'));
 });
 test('Beta init is idempotent, creates private data, preserves token and previously indexed records',()=>temp(async dir=>{
