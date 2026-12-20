@@ -14,7 +14,7 @@ async function temp(fn){const dir=await mkdtemp(join(tmpdir(),'research-beta-'))
 test('doctor reports only available parser/OCR tools and never returns raw paths or output',async()=>{
  const calls=[];
  const caps=await inspectBetaRuntime({runner:async(name,args)=>{calls.push(name);return {available:name!=='djvused',output:name==='tesseract'?'List of available languages in /private/path (2):\neng\nhye\n':''};}});
- assert.equal(calls.length,5);assert.equal(caps.sqlite,true);assert.equal(caps.formats.djvu,false);assert.deepEqual(caps.ocr.languages,['eng','hye']);assert.equal(caps.ocr.djvu,false);assert.ok(!JSON.stringify(caps).includes('/private/path'));
+ assert.equal(calls.length,6);assert.equal(caps.sqlite,true);assert.equal(caps.formats.djvu,false);assert.deepEqual(caps.ocr.languages,['eng','hye']);assert.equal(caps.ocr.djvu,false);assert.ok(!JSON.stringify(caps).includes('/private/path'));
 });
 test('Beta init is idempotent, creates private data, preserves token and previously indexed records',()=>temp(async dir=>{
  const a=await initializeBeta(dir),token=await readFile(a.tokenFile,'utf8');
@@ -46,3 +46,11 @@ test('Beta refuses unsafe directory or token permissions and symlink token',()=>
  await rm(p.tokenFile);await symlink(join(dir,'library.sqlite'),p.tokenFile);
  await assert.rejects(initializeBeta(dir));await assert.rejects(startBeta(dir,{port:8765}));
 }));
+
+test('doctor can report DjVu OCR even without Poppler and requires the rasterizer',async()=>{
+ const mock=name=>({available:name!=='pdftotext'&&name!=='pdftoppm',output:name==='tesseract'?'rus\nhye\n':''});
+ const a=await inspectBetaRuntime({runner:async name=>mock(name)});
+ assert.deepEqual(a.ocr,{pdf:false,djvu:true,languages:['rus','hye']});
+ const b=await inspectBetaRuntime({runner:async name=>name==='ddjvu'?{available:false,output:''}:mock(name)});
+ assert.deepEqual(b.ocr,{pdf:false,djvu:false,languages:[]});
+});

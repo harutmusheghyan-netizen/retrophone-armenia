@@ -59,4 +59,4 @@ Manifest template (replace example values, actual SHA-256 and actual rights deci
 }
 ```
 
-Optional PDF OCR: `"ocr": {"languages":"eng","maxPages":5,"fromPage":1}`. Optional TXT encoding: `"encoding":"utf-8"`. Use only installed OCR language packs. Never commit manifests, original books, extracted full text or SQLite files.
+Optional PDF or DjVu OCR: `"ocr": {"languages":"eng","maxPages":5,"fromPage":1}`. Optional TXT encoding: `"encoding":"utf-8"`. Use only installed OCR language packs. Never commit manifests, original books, extracted full text or SQLite files.

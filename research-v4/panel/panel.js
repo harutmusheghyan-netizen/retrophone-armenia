@@ -35,6 +35,7 @@ function drawStatus(){
   if(caps.release)capNodes.push(el('span',String(caps.release)));
   for(const fmt of ['pdf','djvu','epub','fb2','txt'])capNodes.push(el('span',fmt.toUpperCase()+' · '+t(caps.formats?.[fmt]?'availableLocal':'missingLocal')));
   for(const [key,lang] of [['eng','en'],['rus','ru'],['hye','hy']])capNodes.push(el('span','OCR '+lang.toUpperCase()+' · '+t(caps.ocr?.pdf&&caps.ocr.languages?.includes(key)?'availableLocal':'missingLocal')));
+  for(const [key,lang] of [['eng','en'],['rus','ru'],['hye','hy']])capNodes.push(el('span','OCR DjVu '+lang.toUpperCase()+' · '+t(caps.ocr?.djvu&&caps.ocr.languages?.includes(key)?'availableLocal':'missingLocal')));
  }else capNodes.push(el('span',t('runtimeUnknown')));
  $('capabilities').replaceChildren(...capNodes);
  $('sources').replaceChildren(...d.sources.map(s=>el('span',provider(s.id,s.name)+' · '+t(s.keyRequired?'keyRequired':'metadata'))));

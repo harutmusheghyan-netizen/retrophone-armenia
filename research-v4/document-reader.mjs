@@ -7,7 +7,7 @@ import {mkdtemp,writeFile,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {validateOcrOptions,recognizePdfPage} from './ocr.mjs';
+import {validateOcrOptions,recognizeScannedPage} from './ocr.mjs';
 const exec=promisify(execFile);
 const XML=fileURLToPath(new URL('./ebook-xml.py',import.meta.url));
 export const maxDocumentBytes=25_000_000;
@@ -20,8 +20,8 @@ function hasSignature(data,format){
  return true; // strict XML/root check in worker
 }
 async function command(tool,args){
- try{return (await exec(tool,args,{timeout:30000,maxBuffer:16_000_000,encoding:'utf8',killSignal:'SIGKILL'})).stdout;}
- catch(e){if(e.code==='ENOENT')throw Error('Parser unavailable: '+tool);throw Error('Extraction failed: '+tool);}
+ try{return (await exec(tool,args,{timeout:30000,maxBuffer:16_000_000,encoding:'utf8',killSignal:'SIGKILL',...(tool==='tesseract'?{env:{...process.env,OMP_THREAD_LIMIT:'1'}}:{})})).stdout;}
+ catch(e){if(e.code==='ENOENT')throw Error('Parser unavailable: '+tool);if(e.killed)throw Error('Extraction timed out: '+tool);throw Error('Extraction failed: '+tool);}
 }
 export async function extractDocument(bytes,format,{approved=false,run=command,ocr=false}={}){
  if(approved!==true)throw Error('Access and rights review required');
@@ -52,24 +52,24 @@ export async function extractDocument(bytes,format,{approved=false,run=command,o
    sections=pages.map((text,i)=>({text:(format==='djvu'?text.replace(/[\x0b\x1d-\x1f]/g,' '):text).trim(),locator:{type:'page',number:i+1}}));
   }
   if(!Array.isArray(sections)||sections.length>2000||sections.some(s=>typeof s.text!=='string'||!s.locator))throw Error('Invalid extraction');
-  // Blank pages in a mixed PDF are OCR candidates; nonempty text is never overwritten.
+  // Blank pages in a mixed scan are OCR candidates; nonempty text is never overwritten.
   const ocrReport={requested:!!ocrOptions,attempted:0,recognized:0,unresolved:[],errors:[]};
-  if(format==='pdf'){
+  if(format==='pdf'||(format==='djvu'&&ocrOptions)){
    for(const section of sections){
     if(section.text.trim())continue;
     const page=section.locator.number;
     if(!ocrOptions||page<ocrOptions.fromPage||ocrReport.attempted>=ocrOptions.maxPages){ocrReport.unresolved.push(page);continue;}
     ocrReport.attempted++;
     try{
-     const result=await recognizePdfPage({file,dir,page,languages:ocrOptions.languages,run});
+     const result=await recognizeScannedPage({file,dir,page,languages:ocrOptions.languages,run,format});
      if(result.text.trim()){
       Object.assign(section,result,{extractionMethod:'ocr',ocrLanguages:ocrOptions.languages});
       ocrReport.recognized++;
      }else ocrReport.unresolved.push(page);
     }catch(e){ocrReport.unresolved.push(page);ocrReport.errors.push({page,error:String(e.message??e)});}
    }
-  }else if(format==='djvu'&&ocrOptions){
-   ocrReport.errors.push({error:'DJVU OCR not implemented; native text extraction only'});
+  }else if(format==='djvu'&&!sections.some(s=>s.text.trim())){
+   ocrReport.unresolved=sections.map(section=>section.locator.number);
   }
   const count=sections.reduce((n,s)=>n+Array.from(s.text).length,0);
   if(count>MAX_TEXT)throw Error('Extracted text limit exceeded');

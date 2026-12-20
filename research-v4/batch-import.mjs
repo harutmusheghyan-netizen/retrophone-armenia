@@ -22,7 +22,7 @@ export function validateManifest(manifest){
   if(d.encoding!==undefined&&d.format!=='txt')throw Error('Encoding is only for TXT');
   if(d.encoding!==undefined){if(typeof d.encoding!=='string'||d.encoding.length>40)throw Error('Invalid text encoding');new TextDecoder(d.encoding,{fatal:true});}
   const ocr=validateOcrOptions(d.ocr??false);
-  if(ocr&&d.format!=='pdf')throw Error('Batch OCR is supported only for PDF');
+  if(ocr&&!['pdf','djvu'].includes(d.format))throw Error('Batch OCR is supported only for PDF and DjVu');
   return {...d,ocr:ocr??false};
  });
 }

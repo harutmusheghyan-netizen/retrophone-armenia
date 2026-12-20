@@ -12,7 +12,7 @@ export async function indexApprovedBytes(store,{bytes,source,title='',format,app
  const options=validateOcrOptions(ocr);
  if(format==='txt'&&bytes.length>2_000_000)throw Error('Text too large');
  const contentHash=createHash('sha256').update(bytes).digest('hex');
- const profile=JSON.stringify({version:format==='djvu'?'research-v4-djvu-page-reader-2':PROFILE_VERSION,format,ocr:options,encoding:format==='txt'?encoding:undefined});
+ const profile=JSON.stringify({version:format==='djvu'?(options?'research-v4-djvu-ocr-1':'research-v4-djvu-page-reader-2'):PROFILE_VERSION,format,ocr:options,encoding:format==='txt'?encoding:undefined});
  const cached=store.findReading(source,contentHash,profile);
  if(cached)return {documentId:cached,cached:true,complete:true};
  let result;
