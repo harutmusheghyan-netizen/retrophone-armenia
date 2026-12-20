@@ -14,8 +14,8 @@ final class LibraryStore extends SQLiteOpenHelper {
         Summary(String id,String title,String format,int sections,int pages){this.id=id;this.title=title;this.format=format;this.sections=sections;this.pages=pages;}
     }
     static final class Hit {
-        final String title,source,type,label,body,method;final int number;
-        Hit(Cursor c){title=c.getString(0);source=c.getString(1);type=c.getString(2);label=c.getString(3);body=c.getString(4);method=c.getString(5);number=c.getInt(6);}
+        final String title,source,type,label,body,method,bookId;final int number;
+        Hit(Cursor c){title=c.getString(0);source=c.getString(1);type=c.getString(2);label=c.getString(3);body=c.getString(4);method=c.getString(5);number=c.getInt(6);bookId=c.getString(7);}
         String location(){return (type.equals("page")?"Страница ":"Раздел ")+number+(label.isEmpty()?"":" · "+label);}
     }
     LibraryStore(Context c){super(c.getApplicationContext(),"books.db",null,1);}
@@ -71,9 +71,23 @@ final class LibraryStore extends SQLiteOpenHelper {
     List<Hit> search(String q,String only){
         SearchQuery plan=SearchQuery.build(q,only);
         if(plan==null)return Collections.emptyList();
-        List<Hit> hits=new ArrayList<>();
-        try(Cursor c=getReadableDatabase().rawQuery(plan.sql,plan.args)){while(c.moveToNext())hits.add(new Hit(c));}
+        List<Hit> hits=new ArrayList<>();Set<String> seen=new HashSet<>();
+        try(Cursor c=getReadableDatabase().rawQuery(plan.sql,plan.args)){
+            while(c.moveToNext()&&hits.size()<40){
+                Hit h=new Hit(c);if(SearchQuery.uniquePage(seen,h.bookId,h.type,h.number))hits.add(h);
+            }
+        }
         return hits;
+    }
+    List<Summary> findBooks(String question,String only){
+        List<String> terms=ReaderCore.terms(question,15);
+        List<Summary> matches=new ArrayList<>();if(terms.isEmpty())return matches;
+        for(Summary book:books()){
+            if(only!=null&&!only.equals(book.id))continue;
+            String aliases=SAMPLE_ID.equals(book.id)?" Alice Adventures Wonderland Ալիսը հրաշքների աշխարհում":"";
+            if(SearchQuery.matchesTitle(question,book.title,aliases))matches.add(book);
+        }
+        return matches;
     }
     static ReaderCore.Book sample()throws Exception{
         List<ReaderCore.Piece> p=Arrays.asList(

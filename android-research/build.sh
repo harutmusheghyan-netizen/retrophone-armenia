@@ -9,7 +9,8 @@ cd "$root"
 : "${RETROPHONE_KEY_PASSWORD:?Export the signing keystore password separately}"
 export RETROPHONE_KEY_PASSWORD
 out="${OUT_DIR:-$root/build}"
-version=$(sed -n 's/.*android:versionName="\([^"]*\)".*/\1/p' AndroidManifest.xml)
+manifest="${ANDROID_MANIFEST:-$root/AndroidManifest.xml}"
+version=$(sed -n 's/.*android:versionName="\([^"]*\)".*/\1/p' "$manifest")
 artifact="${APK_BASENAME:-RetroPhone-Research-$version-preview.apk}"
 mkdir -p "$out"
 stage=$(mktemp -d "$out/work.XXXXXX")
@@ -54,7 +55,7 @@ while IFS= read -r -d '' c; do classes+=("$c"); done < <(find "$stage/classes" -
 "$bt/d8" --release --min-api 29 --lib "$ANDROID_JAR" --output "$stage/dex" \
   "${classes[@]}" "$stage/classes.jar" "$stage/tess-api.jar" "${jar_files[@]}"
 "$bt/aapt2" compile --dir res -o "$stage/res.zip"
-"$bt/aapt2" link --manifest AndroidManifest.xml -I "$ANDROID_JAR" --auto-add-overlay \
+"$bt/aapt2" link --manifest "$manifest" -I "$ANDROID_JAR" --auto-add-overlay \
   -A "$stage/assets" -o "$stage/base.apk" "$stage/res.zip"
 ( cd "$stage/dex"; zip -q -u "$stage/base.apk" classes*.dex )
 ( cd "$stage/native"; zip -q -9 -r "$stage/base.apk" lib )

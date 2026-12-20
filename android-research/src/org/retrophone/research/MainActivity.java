@@ -22,7 +22,9 @@ import java.util.concurrent.atomic.AtomicBoolean;
 public final class MainActivity extends Activity {
     private static final int BG=0xff101722, CARD=0xff1b2738, TEXT=0xffeef3f9, MUTED=0xffb0c0d6, GOLD=0xffedbf73, BLUE=0xffa3c9ff;
     private final ExecutorService worker=Executors.newSingleThreadExecutor();
-    private LibraryStore db;private LinearLayout list;private EditText query;private TextView state,filter;private Button add,search,books;
+    private final ExecutorService reader=Executors.newSingleThreadExecutor();
+    private int viewGeneration;
+    private LibraryStore db;private LinearLayout list;private EditText query;private TextView state,filter,searchState;private Button add,search,books;
     private String only,pendingOcr="";private boolean busy=false;private Button cancel;private final AtomicBoolean cancelImport=new AtomicBoolean();
     @Override public void onCreate(Bundle stateBundle){
         super.onCreate(stateBundle);db=new LibraryStore(this);
@@ -31,35 +33,44 @@ public final class MainActivity extends Activity {
             int l,t,r,b;
             if(android.os.Build.VERSION.SDK_INT>=30){
                 android.graphics.Insets x=insets.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout()|WindowInsets.Type.ime());l=x.left;t=x.top;r=x.right;b=x.bottom;
-            }else{l=insets.getSystemWindowInsetLeft();t=insets.getSystemWindowInsetTop();r=insets.getSystemWindowInsetRight();b=insets.getSystemWindowInsetBottom();}
+            }else{l=insets.getSystemWindowInsetLeft();t=insets.getSystemWindowInsetTop();r=insets.getSystemWindowInsetRight();b=insets.getStableInsetBottom();}
             v.setPadding(px(16)+l,px(12)+t,px(16)+r,px(10)+b);return insets;
         });
         root.setPadding(px(16),px(12),px(16),px(10));
-        getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+        getWindow().setSoftInputMode(android.os.Build.VERSION.SDK_INT>=30?WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING:WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
         TextView brand=label("RETROPHONE ARMENIA",12,GOLD);brand.setTypeface(null,Typeface.BOLD);root.addView(brand);
-        TextView title=label("Поиск внутри книг",25,TEXT);title.setTypeface(null,Typeface.BOLD);root.addView(title);
+        TextView title=label("Поиск внутри книг",23,TEXT);title.setTypeface(null,Typeface.BOLD);root.addView(title);
         filter=label("Все книги · офлайн",13,MUTED);root.addView(filter);
         LinearLayout toolbar=new LinearLayout(this);toolbar.setOrientation(LinearLayout.HORIZONTAL);
         add=button("Добавить книгу",true);books=button("Библиотека",false);Button help=button("Справка",false);
-        toolbar.addView(add,new LinearLayout.LayoutParams(0,px(52),1.4f));toolbar.addView(books,new LinearLayout.LayoutParams(0,px(52),1f));toolbar.addView(help,new LinearLayout.LayoutParams(0,px(52),.8f));root.addView(toolbar);
+        toolbar.addView(add,new LinearLayout.LayoutParams(0,px(52),1.4f));toolbar.addView(books,new LinearLayout.LayoutParams(0,px(52),1f));toolbar.addView(help,new LinearLayout.LayoutParams(0,px(48),.8f));
         query=new EditText(this);query.setSingleLine(true);query.setTextColor(TEXT);query.setHintTextColor(MUTED);
         query.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
         query.setHint("Например, Curiouser and curiouser");query.setContentDescription("Поисковый запрос");
-        query.setImeOptions(EditorInfo.IME_ACTION_SEARCH);root.addView(query,new LinearLayout.LayoutParams(-1,px(48)));
-        search=button("Найти в книгах",true);root.addView(search,new LinearLayout.LayoutParams(-1,px(48)));
-        state=label("Запуск…",14,MUTED);state.setPadding(0,px(5),0,px(7));root.addView(state);
+        query.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
+        LinearLayout controls=new LinearLayout(this);controls.setOrientation(LinearLayout.HORIZONTAL);
+        controls.addView(query,new LinearLayout.LayoutParams(0,px(49),1));
+        search=button("Найти",true);search.setContentDescription("Найти в книгах");
+        controls.addView(search,new LinearLayout.LayoutParams(px(100),px(49)));root.addView(controls);
+        searchState=label("",14,TEXT);searchState.setPadding(0,px(4),0,px(4));searchState.setVisibility(View.GONE);root.addView(searchState);
+        root.addView(toolbar);
+        state=label("Запуск…",14,MUTED);state.setPadding(0,px(3),0,px(4));root.addView(state);
         cancel=button("Отменить добавление",false);cancel.setVisibility(View.GONE);root.addView(cancel,new LinearLayout.LayoutParams(-1,px(48)));
         cancel.setOnClickListener(v->{cancelImport.set(true);cancel.setEnabled(false);state.setText("Останавливаю после текущей страницы…");});
         ScrollView scrolling=new ScrollView(this);list=column();scrolling.addView(list);root.addView(scrolling,new LinearLayout.LayoutParams(-1,0,1));
         setContentView(root);root.requestApplyInsets();
         add.setOnClickListener(v->chooseMode());search.setOnClickListener(v->runSearch());
         books.setOnClickListener(v->showBooks());help.setOnClickListener(v->help());
-        query.setOnEditorActionListener((v,action,event)->{if(action==EditorInfo.IME_ACTION_SEARCH){runSearch();return true;}return false;});
+        query.setOnEditorActionListener((v,action,event)->{
+            if(action==EditorInfo.IME_ACTION_SEARCH||action==EditorInfo.IME_ACTION_DONE||action==EditorInfo.IME_ACTION_GO
+                    ||(event!=null&&event.getKeyCode()==KeyEvent.KEYCODE_ENTER&&event.getAction()==KeyEvent.ACTION_UP)){runSearch();return true;}
+            return false;
+        });
         setBusy(true,"Подготовка библиотеки…");
         worker.execute(()->{
             try{
                 if(!getPreferences(MODE_PRIVATE).getBoolean("demoPrepared",false)){db.add(LibraryStore.SAMPLE_ID,LibraryStore.sample());getPreferences(MODE_PRIVATE).edit().putBoolean("demoPrepared",true).apply();}
-                ui(()->{setBusy(false,"Пример «Алиса» доступен. Можно искать или добавить файл.");list.addView(label("Здесь появятся найденные фрагменты и номера страниц или разделов.",16,TEXT));});
+                ui(()->{setBusy(false,"Пример «Алиса» доступен. Можно искать или добавить файл.");if(viewGeneration==0)showIntro();});
             }catch(Exception e){ui(()->setBusy(false,"Не удалось открыть библиотеку."));}
         });
     }
@@ -73,7 +84,7 @@ public final class MainActivity extends Activity {
         b.setBackgroundTintList(ColorStateList.valueOf(primary?GOLD:CARD));return b;
     }
     private void ui(Runnable r){runOnUiThread(()->{if(!isFinishing()&&!isDestroyed())r.run();});}
-    private void setBusy(boolean value,String message){busy=value;add.setEnabled(!value);books.setEnabled(!value);search.setEnabled(!value);if(!value)cancel.setVisibility(View.GONE);state.setText(message);}
+    private void setBusy(boolean value,String message){busy=value;add.setEnabled(!value);books.setEnabled(!value);if(!value)cancel.setVisibility(View.GONE);state.setText(message);}
     private void chooseMode(){
         String[] modes={"Обычный файл / PDF с текстом","PDF-скан: русский","PDF-скан: հայերեն","PDF-скан: English"};
         String[] langs={"","rus","hye","eng"};
@@ -122,6 +133,7 @@ public final class MainActivity extends Activity {
                 ui(()->{
                     if(!inserted){setBusy(false,"Эта книга уже в библиотеке.");return;}
                     int textPages=locations(b).size();
+                    freshlyImported();
                     setBusy(false,"В библиотеке: "+b.title+(b.totalPages>0?" · текст доступен на "+textPages+" из "+b.totalPages+" страниц":""));
                     list.addView(label("Введите слово или фразу. Поиск откроет фрагмент книги.",16,TEXT));
                 });
@@ -131,22 +143,47 @@ public final class MainActivity extends Activity {
             }finally{if(f!=null)f.delete();ui(()->getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON));}
         });
     }
+    private void freshlyImported(){
+        if(only!=null){only=null;filter.setText("Все книги · офлайн");}
+    }
+    private void message(String m){searchState.setText(m);searchState.setVisibility(m.isEmpty()?View.GONE:View.VISIBLE);}
+    private void showIntro(){
+        list.removeAllViews();
+        list.addView(label("Поиск работает без интернета: по названию и внутри добавленных книг.",15,MUTED));
+        Button demo=button("Проверить поиск: Алиса",true);list.addView(demo);
+        demo.setOnClickListener(v->{only=null;filter.setText("Все книги · офлайн");query.setText("Curiouser and curiouser");runSearch();});
+    }
     private Set<Integer> locations(ReaderCore.Book b){Set<Integer> r=new HashSet<>();for(ReaderCore.Piece p:b.pieces)r.add(p.number);return r;}
     private void runSearch(){
-        if(busy)return;
         final String q=ReaderCore.clip(query.getText().toString().trim(),320);
-        if(ReaderCore.terms(q,15).isEmpty()){state.setText("Введите слово или фразу.");return;}
+        if(ReaderCore.terms(q,15).isEmpty()){message("Введите название книги или фразу.");return;}
         InputMethodManager im=(InputMethodManager)getSystemService(INPUT_METHOD_SERVICE);
         if(im!=null)im.hideSoftInputFromWindow(query.getWindowToken(),0);
-        list.removeAllViews();setBusy(true,"Ищу по тексту…");
+        final int gen=++viewGeneration;
+        list.removeAllViews();message("Ищу в готовом индексе…");
         final String scope=only;
-        worker.execute(()->{
+        reader.execute(()->{
             try{
                 List<LibraryStore.Hit> hits=db.search(q,scope);
-                ui(()->{setBusy(false,hits.isEmpty()?"Ничего не найдено. Попробуйте другое слово.":"Найдено фрагментов: "+hits.size());
+                List<LibraryStore.Summary> titles=db.findBooks(q,scope);
+                ui(()->{
+                    if(gen!=viewGeneration)return;
+                    list.removeAllViews();
+                    if(hits.isEmpty()&&titles.isEmpty()){
+                        message("В "+(scope==null?"загруженных книгах":"выбранной книге")+" ничего не найдено.");
+                        list.addView(label("Проверьте название или попробуйте одно слово. Веб-поиска в приложении нет.",15,MUTED));
+                        if(scope==null){Button demo=button("Проверить на примере",false);list.addView(demo);demo.setOnClickListener(v->{query.setText("Curiouser and curiouser");runSearch();});}
+                        else{Button all=button("Искать во всех книгах",false);list.addView(all);all.setOnClickListener(v->{only=null;filter.setText("Все книги · офлайн");runSearch();});}
+                        return;
+                    }
+                    message("Книг по названию: "+titles.size()+" · фрагментов: "+hits.size());
+                    for(LibraryStore.Summary book:titles){
+                        Button open=button("Книга: "+book.title,false);list.addView(open);
+                        open.setOnClickListener(v->{only=book.id;filter.setText("Книга: "+book.title);message("Введите слово или фразу в выбранной книге.");query.setText("");query.requestFocus();});
+                    }
                     for(LibraryStore.Hit h:hits)showHit(h,q);
                 });
-            }catch(Exception e){ui(()->setBusy(false,"Не удалось выполнить поиск."));}
+            }catch(Exception e){ui(()->{if(gen==viewGeneration)message("Не удалось прочитать локальный индекс. Закройте и откройте приложение; книги удалять не нужно.");});}
         });
     }
     private String snippet(String body,String q){
@@ -173,7 +210,7 @@ public final class MainActivity extends Activity {
     }
     private void showBooks(){
         if(busy)return;
-        list.removeAllViews();setBusy(true,"Открываю библиотеку…");
+        ++viewGeneration;message("");list.removeAllViews();setBusy(true,"Открываю библиотеку…");
         worker.execute(()->{
             try{
                 List<LibraryStore.Summary> items=db.books();
@@ -208,5 +245,5 @@ public final class MainActivity extends Activity {
             "Интернет не нужен. Для PDF-скана при добавлении выберите язык OCR. DjVu и результаты полного распознавания с компьютера добавляются через JSON. Поиска в интернете пока нет. Файлы до 25 МБ.")
             .setPositiveButton("Понятно",null).show();
     }
-    @Override protected void onDestroy(){worker.shutdown();super.onDestroy();}
+    @Override protected void onDestroy(){reader.shutdown();worker.shutdown();super.onDestroy();}
 }
