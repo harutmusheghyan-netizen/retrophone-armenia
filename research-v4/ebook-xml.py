@@ -13,10 +13,16 @@ MAX_EXPANDED = 64_000_000
 MAX_TEXT = 2_000_000
 MAX_SECTIONS = 2000
 
-def xml(raw):
+# A bare HTML5 doctype in an EPUB spine is syntax, not a DTD definition.
+# Remove only this literal form from the prolog; never feed a DTD to XML.
+BARE_HTML_DOCTYPE = re.compile(r"\A([ \t\r\n]*(?:<\?xml[ \t]+[^<>]*\?>[ \t\r\n]*)?)<!DOCTYPE[ \t\r\n]+html[ \t\r\n]*>")
+
+def xml(raw, *, epub_xhtml=False):
     if len(raw) > MAX_XML:
         raise ValueError("XML too large")
     text = raw.decode("utf-16" if raw.startswith((b"\xff\xfe", b"\xfe\xff")) else "utf-8-sig")
+    if epub_xhtml:
+        text = BARE_HTML_DOCTYPE.sub(r"\1", text, count=1)
     if re.search(r"<!\s*(DOCTYPE|ENTITY)", text, re.I) or "\x00" in text:
         raise ValueError("DTD/entity declarations not supported")
     return ET.fromstring(text)
@@ -69,7 +75,7 @@ def epub(path):
             member = posixpath.normpath(posixpath.join(posixpath.dirname(opf), unquote(u.path)))
             if member.startswith(("/", "../")) or member == ".." or "\\" in member:
                 raise ValueError("Unsafe EPUB reference")
-            doc = xml(read(member))
+            doc = xml(read(member), epub_xhtml=True)
             body = next((e for e in doc.iter() if tag(e) == "body"), None)
             if body is None:
                 raise ValueError("Missing XHTML body")
