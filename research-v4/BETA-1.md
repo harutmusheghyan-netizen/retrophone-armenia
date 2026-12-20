@@ -44,3 +44,5 @@ All five library task sections and four counters remain in the UI. Local capabil
 - RU: Нумерация DjVu учитывает страницы без текста. Если старый индекс уже содержит DjVu, создайте новую закрытую базу SQLite и импортируйте эти книги заново. OCR для DjVu пока не реализован.
 - HY: DjVu-ի էջահամարները հաշվի են առնում նաև առանց տեքստի էջերը։ Եթե հին ինդեքսում արդեն կան DjVu գրքեր, ստեղծեք նոր փակ SQLite բազա և կրկին ներմուծեք դրանք։ DjVu-ի OCR-ը դեռ չի իրականացվել։
 - EN: DjVu page positions now preserve blank scan pages. If you indexed DjVu in an earlier Beta, create a fresh private SQLite library and reimport those sources to avoid keeping the old page references. Image-only DjVu still requires a separate OCR workflow.
+
+Постраничное распознавание целых PDF и DjVu с возобновлением: [инструкция на RU/HY/EN](RESUMABLE-OCR.md).

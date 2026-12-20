@@ -54,12 +54,13 @@ export async function extractDocument(bytes,format,{approved=false,run=command,o
   if(!Array.isArray(sections)||sections.length>2000||sections.some(s=>typeof s.text!=='string'||!s.locator))throw Error('Invalid extraction');
   // Blank pages in a mixed scan are OCR candidates; nonempty text is never overwritten.
   const ocrReport={requested:!!ocrOptions,attempted:0,recognized:0,unresolved:[],errors:[]};
+  const ocrAttemptedPages=[];
   if(format==='pdf'||(format==='djvu'&&ocrOptions)){
    for(const section of sections){
     if(section.text.trim())continue;
     const page=section.locator.number;
     if(!ocrOptions||page<ocrOptions.fromPage||ocrReport.attempted>=ocrOptions.maxPages){ocrReport.unresolved.push(page);continue;}
-    ocrReport.attempted++;
+    ocrReport.attempted++;ocrAttemptedPages.push(page);
     try{
      const result=await recognizeScannedPage({file,dir,page,languages:ocrOptions.languages,run,format});
      if(result.text.trim()){
@@ -74,6 +75,6 @@ export async function extractDocument(bytes,format,{approved=false,run=command,o
   const count=sections.reduce((n,s)=>n+Array.from(s.text).length,0);
   if(count>MAX_TEXT)throw Error('Extracted text limit exceeded');
   const readable=sections.filter(s=>s.text.trim());
-  return {format,contentSha256:createHash('sha256').update(data).digest('hex'),sections:readable,status:readable.length?'unverified_document_text':'needs_ocr',ocrReport};
+  return {format,contentSha256:createHash('sha256').update(data).digest('hex'),sections:readable,status:readable.length?'unverified_document_text':'needs_ocr',ocrReport,...(['pdf','djvu'].includes(format)?{pageCount:sections.length,ocrAttemptedPages}:{})};
  }finally{await rm(dir,{recursive:true,force:true});}
 }
