@@ -1,0 +1,7 @@
+# Digital-library passages in local Preview
+
+- RU: Включите «Также искать в открытых источниках». Запрос «книга …» или фраза в кавычках может вернуть фрагмент из Викиисточника (армянского, русского или английского), а не запись каталога. Скачать и прочитать закрытую книгу этот режим не пытается.
+- HY: Միացրեք «Որոնել նաև բաց աղբյուրներում»։ Գրքի վերնագիրը կամ չակերտներում գրված արտահայտությունը կարող է վերադարձնել հատված Վիքիդարանից և հղում էջի տարբերակին։ Փակ գրքերը չեն ներբեռնվում։
+- EN: “Also search open sources” looks up book queries and quoted phrases in Wikisource (HY/RU/EN); its results link to the revision of the source text.
+
+Optional Project Gutenberg catalogue: save the [official machine-readable CSV](https://www.gutenberg.org/cache/epub/feeds/pg_catalog.csv) as `gutenberg-catalog.csv` in the private Beta data directory alongside `library.sqlite`, then restart Beta. This enables English catalogue-title lookups. The runtime uses the local CSV, checks the selected work's machine-readable rights record, and reads a bounded TXT excerpt from the public mirror only if marked “Public domain in the USA.” This indication is jurisdiction-specific; online lookup does not authorize redistribution. No catalogue or book bytes are committed, indexed, or published by this mode. Searches for quotations are supported by Wikisource, not by the Gutenberg title catalogue. Metadata-only Open Library records remain separate if a source does not return a passage.

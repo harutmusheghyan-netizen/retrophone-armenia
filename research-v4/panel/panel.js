@@ -67,7 +67,7 @@ function drawResults(){
   let location='';if(x.locator){const key=['page','section'].includes(x.locator.type)?x.locator.type:'locator';location=t(key)+' '+n(x.locator.number)+' · ';}
   row.append(el('h3',x.title||t('document')));
   if(x.kind==='catalog_metadata')row.append(el('p',provider(x.provider,x.provider)+' · '+t('metadataOnly'),'muted'));
-  else row.append(el('p',x.text),el('p',location+t(x.kind==='web_text'?'webPassage':'unverified'),'muted'));
+  else row.append(el('p',x.text),el('p',location+t(x.kind==='library_text'?'libraryPassage':x.kind==='web_text'?'webPassage':'unverified'),'muted'));
   row.append(link(x.source));
  });
  if(model.webAttempts.length>1)$('results').append(el('p',t('searchRetried',{source:model.webAttempts[1].sourceName}),'muted'));

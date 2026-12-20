@@ -11,6 +11,8 @@ import {inspectBetaRuntime} from './beta-doctor.mjs';
 import {openLibraryStore} from './local-library-store.mjs';
 import {openArchiveQueue} from './archive-queue.mjs';
 import {createLibraryPanel} from './panel-server.mjs';
+import {adaptiveSourceSearch} from './adaptive-source-search.mjs';
+import {searchGutenberg} from './gutenberg-library.mjs';
 const repoRoot=fileURLToPath(new URL('../',import.meta.url));
 const defaultPath=join(homedir(),'retrophone-research-beta1');
 function outsideProject(root){
@@ -62,7 +64,11 @@ export async function startBeta(path=defaultPath,{port=8765}={}){
  if(!capabilities.sqlite)throw Error('Node SQLite unavailable');
  const {library,queue}=stores(root);
  try{
-  const server=createLibraryPanel({library,queue,token,port,capabilities});
+  const catalogPath=join(root,'gutenberg-catalog.csv');
+  const file=await lstat(catalogPath).catch(e=>{if(e.code==='ENOENT')return null;throw e;});
+  const gutenberg=file?.isFile()?query=>searchGutenberg(query,{catalogPath}):undefined;
+  const adaptiveSearch=(query,options)=>adaptiveSourceSearch(query,{...options,gutenberg});
+  const server=createLibraryPanel({library,queue,token,port,capabilities,adaptiveSearch});
   server.listen(port,'127.0.0.1');await once(server,'listening');
   let closed=false;
   return {server,capabilities,url:'http://127.0.0.1:'+port,close:async()=>{if(closed)return;closed=true;await new Promise((ok,fail)=>server.close(e=>e?fail(e):ok()));library.close();queue.close();}};
