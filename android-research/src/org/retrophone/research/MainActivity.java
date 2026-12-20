@@ -23,6 +23,8 @@ public final class MainActivity extends Activity {
     private static final int BG=0xff101722, CARD=0xff1b2738, TEXT=0xffeef3f9, MUTED=0xffb0c0d6, GOLD=0xffedbf73, BLUE=0xffa3c9ff;
     private final ExecutorService worker=Executors.newSingleThreadExecutor();
     private final ExecutorService reader=Executors.newSingleThreadExecutor();
+    private final ExecutorService network=Executors.newSingleThreadExecutor();
+    private Future<?> webJob;
     private int viewGeneration;
     private LibraryStore db;private LinearLayout list;private EditText query;private TextView state,filter,searchState;private Button add,search,books;
     private String only,pendingOcr="";private boolean busy=false;private Button cancel;private final AtomicBoolean cancelImport=new AtomicBoolean();
@@ -50,8 +52,10 @@ public final class MainActivity extends Activity {
         query.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
         LinearLayout controls=new LinearLayout(this);controls.setOrientation(LinearLayout.HORIZONTAL);
         controls.addView(query,new LinearLayout.LayoutParams(0,px(49),1));
-        search=button("Найти",true);search.setContentDescription("Найти в книгах");
-        controls.addView(search,new LinearLayout.LayoutParams(px(100),px(49)));root.addView(controls);
+        search=button("В книгах",true);search.setContentDescription("Найти в книгах");
+        controls.addView(search,new LinearLayout.LayoutParams(px(78),px(49)));
+        Button internet=button("В интернете",false);internet.setContentDescription("Найти в интернете");
+        controls.addView(internet,new LinearLayout.LayoutParams(px(100),px(49)));root.addView(controls);
         searchState=label("",14,TEXT);searchState.setPadding(0,px(4),0,px(4));searchState.setVisibility(View.GONE);root.addView(searchState);
         root.addView(toolbar);
         state=label("Запуск…",14,MUTED);state.setPadding(0,px(3),0,px(4));root.addView(state);
@@ -59,7 +63,7 @@ public final class MainActivity extends Activity {
         cancel.setOnClickListener(v->{cancelImport.set(true);cancel.setEnabled(false);state.setText("Останавливаю после текущей страницы…");});
         ScrollView scrolling=new ScrollView(this);list=column();scrolling.addView(list);root.addView(scrolling,new LinearLayout.LayoutParams(-1,0,1));
         setContentView(root);root.requestApplyInsets();
-        add.setOnClickListener(v->chooseMode());search.setOnClickListener(v->runSearch());
+        add.setOnClickListener(v->chooseMode());search.setOnClickListener(v->runSearch());internet.setOnClickListener(v->startInternet());
         books.setOnClickListener(v->showBooks());help.setOnClickListener(v->help());
         query.setOnEditorActionListener((v,action,event)->{
             if(action==EditorInfo.IME_ACTION_SEARCH||action==EditorInfo.IME_ACTION_DONE||action==EditorInfo.IME_ACTION_GO
@@ -155,6 +159,7 @@ public final class MainActivity extends Activity {
     }
     private Set<Integer> locations(ReaderCore.Book b){Set<Integer> r=new HashSet<>();for(ReaderCore.Piece p:b.pieces)r.add(p.number);return r;}
     private void runSearch(){
+        if(webJob!=null)webJob.cancel(true);
         final String q=ReaderCore.clip(query.getText().toString().trim(),320);
         if(ReaderCore.terms(q,15).isEmpty()){message("Введите название книги или фразу.");return;}
         InputMethodManager im=(InputMethodManager)getSystemService(INPUT_METHOD_SERVICE);
@@ -171,7 +176,7 @@ public final class MainActivity extends Activity {
                     list.removeAllViews();
                     if(hits.isEmpty()&&titles.isEmpty()){
                         message("В "+(scope==null?"загруженных книгах":"выбранной книге")+" ничего не найдено.");
-                        list.addView(label("Проверьте название или попробуйте одно слово. Веб-поиска в приложении нет.",15,MUTED));
+                        list.addView(label("Проверьте название или попробуйте одно слово. Для внешних источников нажмите «В интернете».",15,MUTED));
                         if(scope==null){Button demo=button("Проверить на примере",false);list.addView(demo);demo.setOnClickListener(v->{query.setText("Curiouser and curiouser");runSearch();});}
                         else{Button all=button("Искать во всех книгах",false);list.addView(all);all.setOnClickListener(v->{only=null;filter.setText("Все книги · офлайн");runSearch();});}
                         return;
@@ -184,6 +189,111 @@ public final class MainActivity extends Activity {
                     for(LibraryStore.Hit h:hits)showHit(h,q);
                 });
             }catch(Exception e){ui(()->{if(gen==viewGeneration)message("Не удалось прочитать локальный индекс. Закройте и откройте приложение; книги удалять не нужно.");});}
+        });
+    }
+    private void startInternet(){
+        String q=ReaderCore.clip(query.getText().toString().trim(),320);
+        if(q.isEmpty()){message("Введите вопрос для поиска в интернете.");return;}
+        if(!getPreferences(MODE_PRIVATE).getBoolean("webNoticeAccepted",false)){
+            new AlertDialog.Builder(this).setTitle("Поиск в открытых источниках")
+                .setMessage("Поиск отправляет введённый запрос в выбранный веб-сервис. Книги, файлы и локальный индекс не передаются.")
+                .setNegativeButton("Отмена",null).setPositiveButton("Искать",(d,w)->{
+                    getPreferences(MODE_PRIVATE).edit().putBoolean("webNoticeAccepted",true).apply();
+                    fetchInternet(q,GlobalSearch.Mode.WIKI);
+                }).show();
+        }else fetchInternet(q,GlobalSearch.Mode.WIKI);
+    }
+    private void openPublicLink(String url){
+        if(ReaderCore.safeSource(url).isEmpty()){message("Ссылка недоступна.");return;}
+        try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(url)).addCategory(Intent.CATEGORY_BROWSABLE));}
+        catch(ActivityNotFoundException e){message("Чтобы открыть ссылку, нужен браузер.");}
+    }
+    private void fetchInternet(String q,GlobalSearch.Mode mode){
+        final int gen=++viewGeneration;
+        if(webJob!=null)webJob.cancel(true);
+        InputMethodManager im=(InputMethodManager)getSystemService(INPUT_METHOD_SERVICE);
+        if(im!=null)im.hideSoftInputFromWindow(query.getWindowToken(),0);
+        list.removeAllViews();message("Ищу в "+mode.source+"…");
+        Button wiki=button("Справка · Википедия",mode==GlobalSearch.Mode.WIKI);
+        Button texts=button("Найти книгу и искать внутри · Викитека",mode==GlobalSearch.Mode.BOOKS);
+        Button lib=button("Карточки книг · Open Library",mode==GlobalSearch.Mode.LIBRARY);
+        Button paper=button("Статьи · Crossref",mode==GlobalSearch.Mode.PAPER);
+        Button browser=button("Весь интернет · открыть браузер",false);
+        wiki.setOnClickListener(v->fetchInternet(q,GlobalSearch.Mode.WIKI));
+        texts.setOnClickListener(v->fetchInternet(q,GlobalSearch.Mode.BOOKS));
+        lib.setOnClickListener(v->fetchInternet(q,GlobalSearch.Mode.LIBRARY));
+        paper.setOnClickListener(v->fetchInternet(q,GlobalSearch.Mode.PAPER));
+        browser.setOnClickListener(v->openPublicLink(GlobalSearch.browserUrl(q)));
+        list.addView(wiki);list.addView(texts);list.addView(lib);list.addView(paper);list.addView(browser);
+        webJob=network.submit(()->{
+            try{
+                List<GlobalSearch.Hit> hits=GlobalSearch.search(q,mode);
+                ui(()->{
+                    if(gen!=viewGeneration)return;
+                    if(hits.isEmpty())message("В "+mode.source+" ничего не найдено. Попробуйте другой источник.");
+                    else{
+                        message(mode.source+" · результатов: "+hits.size());
+                        for(GlobalSearch.Hit h:hits){
+                            LinearLayout card=column();card.setBackground(background(CARD));card.setPadding(px(12),px(8),px(12),px(8));
+                            TextView title=label(h.title,16,TEXT);title.setTypeface(null,Typeface.BOLD);card.addView(title);
+                            card.addView(label(mode.source+" · "+mode.kind,13,GOLD));
+                            if(!h.excerpt.isEmpty())card.addView(label(h.excerpt,15,TEXT));
+                            if(h.work!=null){
+                                Button inside=button("Искать внутри книги",true);inside.setOnClickListener(v->askBookPhrase(h.work,q));card.addView(inside);
+                            }
+                            Button open=button("Открыть источник",false);open.setOnClickListener(v->openPublicLink(h.url));card.addView(open);
+                            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.topMargin=px(8);list.addView(card,lp);
+                        }
+                    }
+                });
+            }catch(Exception e){
+                ui(()->{if(gen==viewGeneration)message(mode.source+" не ответил. Попробуйте другой источник или браузер.");});
+            }
+        });
+    }
+    private void askBookPhrase(WikisourceBooks.Work book,String originalQuery){
+        EditText field=new EditText(this);field.setSingleLine(true);field.setHint("Слово или фраза");
+        field.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(150)});
+        field.setInputType(InputType.TYPE_CLASS_TEXT);
+        AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Искать в книге").setMessage(book.title)
+            .setView(field).setNegativeButton("Отмена",null).setPositiveButton("Найти",null).create();
+        dialog.setOnShowListener(v->{
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(w->{
+                String phrase=field.getText().toString().trim();
+                if(ReaderCore.terms(phrase,1).isEmpty()){field.setError("Введите слово или фразу");return;}
+                dialog.dismiss();insideBook(book,phrase,originalQuery);
+            });
+            field.requestFocus();
+            if(dialog.getWindow()!=null)dialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE);
+        });
+        dialog.show();
+    }
+    private void insideBook(WikisourceBooks.Work book,String phrase,String originalQuery){
+        final int gen=++viewGeneration;
+        if(webJob!=null)webJob.cancel(true);
+        list.removeAllViews();message("Ищу фразу только в выбранном издании…");
+        list.addView(label(book.title,16,TEXT));
+        Button again=button("Другая фраза в этой книге",true);
+        again.setOnClickListener(v->askBookPhrase(book,originalQuery));list.addView(again);
+        Button back=button("К списку книг",false);
+        back.setOnClickListener(v->fetchInternet(originalQuery,GlobalSearch.Mode.BOOKS));list.addView(back);
+        Button original=button("Открыть книгу в Викитеке",false);
+        original.setOnClickListener(v->openPublicLink(book.url()));list.addView(original);
+        webJob=network.submit(()->{
+            try{
+                List<WikisourceBooks.Passage> hits=WikisourceBooks.searchInside(book,phrase);
+                ui(()->{
+                    if(gen!=viewGeneration)return;
+                    if(hits.isEmpty()){message("В просмотренных разделах фраза не найдена. Попробуйте короче или откройте книгу.");return;}
+                    message("Совпадений в выбранном издании: "+hits.size());
+                    for(WikisourceBooks.Passage p:hits){
+                        LinearLayout card=column();card.setBackground(background(CARD));card.setPadding(px(12),px(8),px(12),px(8));
+                        card.addView(label(p.chapter,16,GOLD));card.addView(label(p.text,16,TEXT));
+                        Button b=button("Открыть фрагмент в источнике",false);b.setOnClickListener(v->openPublicLink(p.url));card.addView(b);
+                        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.topMargin=px(8);list.addView(card,lp);
+                    }
+                });
+            }catch(Exception e){ui(()->{if(gen==viewGeneration)message("Викитека не ответила. Попробуйте снова или откройте источник.");});}
         });
     }
     private String snippet(String body,String q){
@@ -242,8 +352,8 @@ public final class MainActivity extends Activity {
             "1. Для проверки введите Curiouser and curiouser: откроется страница 6 примера «Алиса».\n\n"+
             "2. Нажмите «Добавить книгу» и выберите PDF с текстом, EPUB, FB2 или TXT. Поддерживается и JSON из команды export настольного поисковика.\n\n"+
             "3. Введите слово или фразу и нажмите «Найти в книгах». Результат покажет фрагмент и место в книге.\n\n"+
-            "Интернет не нужен. Для PDF-скана при добавлении выберите язык OCR. DjVu и результаты полного распознавания с компьютера добавляются через JSON. Поиска в интернете пока нет. Файлы до 25 МБ.")
+            "Интернет не нужен. Для PDF-скана при добавлении выберите язык OCR. DjVu и результаты полного распознавания с компьютера добавляются через JSON. Кнопка «В интернете» ищет в открытых источниках. Внешним сервисам передаётся только введённый запрос. Файлы до 25 МБ.")
             .setPositiveButton("Понятно",null).show();
     }
-    @Override protected void onDestroy(){reader.shutdown();worker.shutdown();super.onDestroy();}
+    @Override protected void onDestroy(){if(webJob!=null)webJob.cancel(true);network.shutdownNow();reader.shutdown();worker.shutdown();super.onDestroy();}
 }

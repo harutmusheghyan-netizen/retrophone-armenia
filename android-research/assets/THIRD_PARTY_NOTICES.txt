@@ -23,3 +23,5 @@ https://github.com/DanBloomberg/leptonica/tree/1.85.0
 https://ijg.org/
 http://www.libpng.org/pub/png/libpng.html
 Fast OCR language models (eng/rus/hye): https://github.com/tesseract-ocr/tessdata_fast, Apache 2.0.
+
+jsoup 1.24.1, Jonathan Hedley; MIT license. https://jsoup.org/license

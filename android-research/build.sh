@@ -37,7 +37,7 @@ with zipfile.ZipFile(sys.argv[1]) as a, zipfile.ZipFile(sys.argv[2],'w',zipfile.
   if n.endswith('.class') and not n.startswith(prefix): b.writestr(n,a.read(n))
 SDK
 java -jar "$deps/ecj.jar" -source 1.8 -target 1.8 -proc:none -nowarn \
-  -classpath "$stage/android-compile.jar:$stage/classes.jar:$stage/tess-api.jar" -d "$stage/classes" \
+  -classpath "$stage/android-compile.jar:$stage/classes.jar:$stage/tess-api.jar:$deps/jsoup.jar" -d "$stage/classes" \
   $(find src -name '*.java' -type f | LC_ALL=C sort)
 jar_files=()
 for x in bcprov bcpkix bcutil; do
@@ -53,7 +53,7 @@ done
 classes=()
 while IFS= read -r -d '' c; do classes+=("$c"); done < <(find "$stage/classes" -type f -name '*.class' -print0)
 "$bt/d8" --release --min-api 29 --lib "$ANDROID_JAR" --output "$stage/dex" \
-  "${classes[@]}" "$stage/classes.jar" "$stage/tess-api.jar" "${jar_files[@]}"
+  "${classes[@]}" "$stage/classes.jar" "$stage/tess-api.jar" "$deps/jsoup.jar" "${jar_files[@]}"
 "$bt/aapt2" compile --dir res -o "$stage/res.zip"
 "$bt/aapt2" link --manifest "$manifest" -I "$ANDROID_JAR" --auto-add-overlay \
   -A "$stage/assets" -o "$stage/base.apk" "$stage/res.zip"
