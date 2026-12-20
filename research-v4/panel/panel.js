@@ -7,7 +7,7 @@ let lang='ru';
 try{lang=localeOf(localStorage.getItem('retrophone.researchLibrary.language'));}catch{}
 const t=(key,values)=>translate(lang,key,values),n=value=>number(lang,value);
 const provider=(id,fallback)=>providerNames.has(id)?t(id):String(fallback??id??t('unknownSource'));
-const model={status:null,results:null,discovery:null,evidence:null,message:null};
+const model={status:null,results:null,webError:false,discovery:null,evidence:null,message:null};
 const drafts=new Map();
 let running=false;
 function el(tag,text,cls){const node=document.createElement(tag);if(text!==undefined)node.textContent=String(text);if(cls)node.className=cls;return node;}
@@ -65,8 +65,9 @@ function drawResults(){
  if(model.results===null)return;
  render($('results'),model.results,(row,x)=>{
   let location='';if(x.locator){const key=['page','section'].includes(x.locator.type)?x.locator.type:'locator';location=t(key)+' '+n(x.locator.number)+' · ';}
-  row.append(el('h3',x.title||t('document')),el('p',x.text),el('p',location+t('unverified'),'muted'),link(x.source));
+  row.append(el('h3',x.title||t('document')),el('p',x.text),el('p',location+t(x.kind==='web_text'?'webPassage':'unverified'),'muted'),link(x.source));
  });
+ if(model.webError)$('results').append(el('p',t('webUnavailable'),'muted'));
 }
 function drawDiscovery(){
  const d=model.discovery;if(!d)return;
@@ -101,7 +102,16 @@ function applyLanguage(value){
 async function refresh(){model.status=await api('/api/status');drawStatus();}
 langSelect.addEventListener('change',()=>applyLanguage(langSelect.value));
 $('refresh').onclick=()=>action(refresh);
-$('search').onsubmit=e=>{e.preventDefault();action(async()=>{const d=await api('/api/search',{query:new FormData(e.target).get('query')});model.results=d.results;drawResults();});};
+$('search').onsubmit=e=>{e.preventDefault();action(async()=>{
+ const query=new FormData(e.target).get('query'), webEnabled=$('search-web').checked, language=lang;
+ const local=await api('/api/search',{query});
+ model.results=local.results;model.webError=false;drawResults();
+ if(webEnabled){
+  try{const web=await api('/api/web-search',{query,language});model.results=[...local.results,...web.results];model.webError=web.errors.length>0;}
+  catch{model.webError=true;}
+  drawResults();
+ }
+});};
 $('discover').onsubmit=e=>{e.preventDefault();action(async()=>{const d=await api('/api/discover',{query:new FormData(e.target).get('query')});model.discovery={kind:'international',candidates:d.candidates,errors:d.errors};drawDiscovery();});};
 $('archive').onclick=()=>action(async()=>{const query=new FormData($('discover')).get('query');if(!query.trim())throw failure('EMPTY_QUERY');const d=await api('/api/archive-discover',{query});model.discovery={kind:'archive',count:d.candidates.length,errors:d.errors};drawDiscovery();await refresh();});
 $('run').onclick=()=>action(async()=>{await api('/api/run',{});await refresh();});

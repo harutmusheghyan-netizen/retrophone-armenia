@@ -4,3 +4,5 @@
 @media(max-width:620px){header{flex-wrap:wrap}.brand{flex-basis:calc(100% - 70px)}.header-tools{flex-basis:100%;justify-content:space-between}.sectionhead button{max-width:48%}}
 
 .task-list{display:grid;gap:8px}.task-list a{display:block;padding:14px 18px;border:1px solid var(--line);border-radius:10px;color:var(--text);background:var(--card);text-decoration:none;font-weight:600;overflow-wrap:anywhere}.task-list a:hover{border-color:var(--gold);color:var(--gold)}.panel:target{border-color:var(--gold)}.panel{scroll-margin-top:16px}
+
+.web-opt-in{display:inline-flex;align-items:center;gap:8px;cursor:pointer}.web-opt-in input{appearance:auto;min-width:0;flex:none;padding:0;accent-color:var(--gold)}
