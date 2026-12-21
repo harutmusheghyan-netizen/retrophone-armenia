@@ -219,6 +219,8 @@ public final class MainActivity extends Activity {
     @Override protected void onActivityResult(int request,int result,Intent data){
         super.onActivityResult(request,result,data);
         if(request==1&&result==RESULT_OK&&data!=null&&data.getData()!=null)importOne(data.getData(),pendingOcr);
+        if((request==72||request==73)&&result==RESULT_OK&&data!=null&&data.getData()!=null)
+            transferLibrary(data.getData(),request==72);
     }
     private String name(Uri uri){
         try(Cursor c=getContentResolver().query(uri,new String[]{OpenableColumns.DISPLAY_NAME},null,null,null)){
@@ -1089,7 +1091,16 @@ public final class MainActivity extends Activity {
         LinearLayout box=column();box.setPadding(px(13),px(11),px(13),px(9));box.setBackground(background(CARD));
         TextView t=label(h.title,16,TEXT);t.setTypeface(null,Typeface.BOLD);box.addView(t);
         TextView place=label(h.location()+(h.method.isEmpty()?"":" · "+h.method),13,GOLD);box.addView(place);
-        box.addView(label(snippet(h.body,q),15,TEXT));
+        String excerpt=snippet(h.body,q);
+        box.addView(label(excerpt,15,TEXT));
+        Button mark=button("Сохранить закладку",false);box.addView(mark);
+        mark.setOnClickListener(v->{
+            mark.setEnabled(false);
+            worker.execute(()->{
+                try{boolean saved=db.bookmark(h,excerpt);ui(()->mark.setText(saved?"Закладка сохранена":"Уже в закладках"));}
+                catch(Exception e){ui(()->{mark.setEnabled(true);message("Не удалось сохранить закладку.");});}
+            });
+        });
         Button open=button("Открыть фрагмент",false);box.addView(open);
         open.setOnClickListener(v->{
             AlertDialog.Builder dlg=new AlertDialog.Builder(this).setTitle(h.title).setMessage(h.location()+"\n\n"+h.body).setPositiveButton("Закрыть",null);
@@ -1099,13 +1110,99 @@ public final class MainActivity extends Activity {
         });
         LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=px(9);list.addView(box,lp);
     }
+    private void backupOptions(){
+        if(busy)return;
+        new AlertDialog.Builder(this).setTitle("Перенос библиотеки")
+            .setMessage("Архив содержит индексированный текст, страницы, ссылки и закладки. Исходные файлы и незаконченный OCR не включены. Архив не зашифрован: храните его в личном месте.")
+            .setItems(new String[]{"Сохранить резервную копию","Восстановить книги и закладки"},(d,n)->chooseTransfer(n==0))
+            .setNegativeButton("Закрыть",null).show();
+    }
+    private void chooseTransfer(boolean export){
+        Intent i=new Intent(export?Intent.ACTION_CREATE_DOCUMENT:Intent.ACTION_OPEN_DOCUMENT);
+        i.addCategory(Intent.CATEGORY_OPENABLE);
+        i.setType(export?"application/gzip":"*/*");
+        if(export)i.putExtra(Intent.EXTRA_TITLE,"RetroPhone-Библиотека"+LibraryTransfer.EXT);
+        try{startActivityForResult(i,export?72:73);}
+        catch(ActivityNotFoundException e){message("На этом устройстве не удалось открыть выбор файла.");}
+    }
+    private void transferLibrary(Uri uri,boolean export){
+        if(busy)return;
+        cancelImport.set(false);cancel.setText("Отменить");cancel.setEnabled(true);cancel.setVisibility(View.VISIBLE);
+        setBusy(true,export?"Готовлю резервную копию…":"Проверяю и объединяю архив с библиотекой…");
+        worker.execute(()->{
+            File temp=null;
+            try{
+                LibraryStore.TransferStats stats;
+                if(export){
+                    temp=File.createTempFile("library-export-", ".tmp",getCacheDir());
+                    try(OutputStream out=new FileOutputStream(temp)){stats=db.exportCopy(out,cancelImport::get);}
+                    ReaderCore.checkCancelled(cancelImport::get);
+                    try(InputStream in=new FileInputStream(temp);OutputStream out=getContentResolver().openOutputStream(uri,"wt")){
+                        if(out==null)throw new IOException("Не удалось открыть выбранное место.");
+                        byte[] buffer=new byte[32768];
+                        while(true){
+                            ReaderCore.checkCancelled(cancelImport::get);
+                            int n=in.read(buffer);if(n<0)break;out.write(buffer,0,n);
+                        }
+                        out.flush();
+                    }
+                }else{
+                    try(InputStream in=getContentResolver().openInputStream(uri)){
+                        if(in==null)throw new IOException("Не удалось открыть архив.");
+                        stats=db.restoreCopy(in,cancelImport::get);
+                    }
+                }
+                String detail=export?"Архив сохранён. Книг: "+stats.addedBooks+" · закладок: "+stats.marks:
+                    "Добавлено книг: "+stats.addedBooks+" · закладок: "+stats.marks+" · уже были: "+stats.skippedBooks+".";
+                ui(()->{setBusy(false,detail);message(detail);});
+            }catch(Exception e){
+                String error=export?"Архив не сохранён полностью. Если создан пустой файл, его можно удалить.":"Архив не восстановлен. Библиотека не изменена.";
+                if(e instanceof IOException&&e.getMessage()!=null)error+=" "+ReaderCore.clip(e.getMessage(),145);
+                final String detail=error;ui(()->{setBusy(false,detail);message(detail);});
+            }finally{if(temp!=null)temp.delete();}
+        });
+    }
+    private void showMarks(int offset){
+        if(busy)return;
+        final int gen=++viewGeneration;cancelWeb();list.removeAllViews();message("Открываю закладки…");
+        Button back=button("Назад в библиотеку",false);list.addView(back);back.setOnClickListener(v->showBooks());
+        reader.execute(()->{
+            try{
+                List<LibraryStore.Mark> items=db.marks();
+                ui(()->{
+                    if(gen!=viewGeneration)return;
+                    message(items.isEmpty()?"Закладок пока нет. Откройте фрагмент в результатах поиска и сохраните его.":"Закладок: "+items.size());
+                    for(int n=offset;n<Math.min(items.size(),offset+60);n++){
+                        LibraryStore.Mark m=items.get(n);
+                        LinearLayout card=sourceCard();card.addView(label(m.title,16,TEXT));
+                        card.addView(label(m.location(),13,GOLD));card.addView(label(m.body,15,TEXT));
+                        if(!m.source.isEmpty())browserButton(card,"Открыть источник",m.source);
+                        Button remove=button("Убрать закладку",false);card.addView(remove);
+                        remove.setOnClickListener(v->new AlertDialog.Builder(this).setTitle("Убрать закладку?")
+                            .setMessage("Книга и её текст останутся на месте.").setNegativeButton("Отмена",null).setPositiveButton("Убрать",(d,w)->{
+                                worker.execute(()->{
+                                    try{db.removeMark(m.id);ui(()->{if(gen==viewGeneration)showMarks(0);});}
+                                    catch(Exception e){ui(()->{if(gen==viewGeneration)message("Не удалось убрать закладку.");});}
+                                });
+                            }).show());
+                        appendSourceCard(card);
+                    }
+                    if(offset+60<items.size()){
+                        Button next=button("Следующие 60 закладок",false);list.addView(next);next.setOnClickListener(v->showMarks(offset+60));
+                    }
+                });
+            }catch(Exception e){ui(()->{if(gen==viewGeneration)message("Не удалось открыть закладки.");});}
+        });
+    }
     private void showBooks(){
         if(busy)return;
-        ++viewGeneration;message("");list.removeAllViews();setBusy(true,"Открываю библиотеку…");
+        ++viewGeneration;cancelWeb();message("");list.removeAllViews();setBusy(true,"Открываю библиотеку…");
         worker.execute(()->{
             try{
                 List<LibraryStore.Summary> items=db.books();
                 ui(()->{setBusy(false,"Книг в библиотеке: "+items.size());
+                    Button marks=button("Закладки",true);list.addView(marks);marks.setOnClickListener(v->showMarks(0));
+                    Button transfer=button("Перенос библиотеки",false);list.addView(transfer);transfer.setOnClickListener(v->backupOptions());
                     Button all=button("Искать во всех книгах",false);list.addView(all);
                     all.setOnClickListener(v->{only=null;filter.setText("Все книги · офлайн");list.removeAllViews();state.setText("Введите запрос.");query.requestFocus();});
                     for(LibraryStore.Summary b:items){

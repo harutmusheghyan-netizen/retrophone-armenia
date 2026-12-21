@@ -1,4 +1,4 @@
-# RetroPhone Research for Android · 0.1.13 Preview
+# RetroPhone Research for Android · 0.1.14 Preview
 Standalone native app. INTERNET permission for user-selected sources, no storage-wide permission, no live MCP integration.
 Minimum SDK 29, target SDK 35. The APK includes ARM64 and ARMv7, plus offline English, Russian and Armenian Tesseract models. New PDF scan OCR is local; original DjVu is not decoded by the app. A desktop JSON export preserves the original page and OCR flag. Local OCR does not resume after process death; the computer engine remains the option for that workflow.
 
@@ -186,3 +186,28 @@ Only the short reviewed extracts and explanations ship in the APK.
 Full manuals are not bundled, fetched, or decrypted by this mode.
 The guide page opens on an explicit tap. This is not a general web
 research assistant; no claims are made about current network availability.
+
+### 0.1.14: bookmarks and library transfer (stage 2)
+
+A search result from a locally indexed book can be bookmarked. A bookmark
+retains the displayed excerpt, its title, page or section, optional
+HTTPS source URL, and save time. The library menu exposes a bookmark
+list, removal of individual bookmarks, and **Перенос библиотеки**.
+
+Transfer uses Android's system document picker and a versioned,
+gzip-compressed, bounded record stream. The user chooses where to
+write the file or which one to open. The backup is not encrypted and
+contains searchable text, not just a list of titles. It includes the
+index, source links and bookmarks, but not original PDF/EPUB files,
+library account data, or incomplete OCR drafts. The app does not upload
+the archive itself.
+
+Restore validates format, record types, limits, IDs, URLs, footer count
+and gzip integrity. The operation runs in one SQLite transaction and
+leaves existing books alone if their ID is already present. Repeating
+restore does not duplicate editions, passages, or bookmarks. Invalid or
+cancelled restore rolls back. The SQLite 1→2 migration adds a bookmarks
+table and an index without replacing the existing book or passage data.
+Host tests run the production backup/restore code against SQLite via
+test-only Android API adapters; actual Android SAF and a two-device
+restore still need testing.
