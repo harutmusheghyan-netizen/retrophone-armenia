@@ -32,7 +32,7 @@ if [[ -n "${WIKTIONARY_HY_TSV:-}${WIKTIONARY_RU_TSV:-}" ]]; then
   python3 "$root/scripts/lexicon.py" "$WIKTIONARY_HY_TSV" "$stage/assets/lexicon-hy.tsv.gz" hy
   python3 "$root/scripts/lexicon.py" "$WIKTIONARY_RU_TSV" "$stage/assets/lexicon-ru.tsv.gz" ru
 fi
-if grep -q 'versionName="0.1.19"' "$manifest"; then
+if grep -Eq 'versionName="0.1.(19|20)"' "$manifest"; then
   test -s "$stage/assets/lexicon-hy.tsv.gz" && test -s "$stage/assets/lexicon-ru.tsv.gz" || {
     echo "Provide WIKTIONARY_HY_TSV and WIKTIONARY_RU_TSV for 0.1.19" >&2; exit 1;
   }
@@ -53,9 +53,21 @@ with zipfile.ZipFile(sys.argv[1]) as a, zipfile.ZipFile(sys.argv[2],'w',zipfile.
  for n in a.namelist():
   if n.endswith('.class') and not n.startswith(prefix): b.writestr(n,a.read(n))
 SDK
+extra_java=()
+if grep -q 'org.retrophone.translate.offline.TranslatorActivity' "$manifest"; then
+  : "${OFFLINE_TRANSLATOR_ROOT:?Path to the prepared offline-translator directory}"
+  o="$OFFLINE_TRANSLATOR_ROOT"
+  extra_java+=("$o/android/TranslatorActivity.java")
+  mkdir -p "$stage/assets/web/models/nllb" "$stage/assets/web/lexicon"
+  cp "$o/web/"{index.html,style.css,app.mjs,engine.mjs,document.mjs,model-run.mjs,lexicon.mjs,initial.mjs} "$stage/assets/web/"
+  cp -R "$o/web/runtime" "$stage/assets/web/"
+  cp "$o/web/models/nllb/"*.json "$stage/assets/web/models/nllb/"
+  cp "$o/web/lexicon/"*.tsv.gz "$stage/assets/web/lexicon/"
+  cp "$o/web/lexicon/NOTICE.txt" "$stage/assets/web/lexicon/"
+fi
 java -jar "$deps/ecj.jar" -source 1.8 -target 1.8 -proc:none -nowarn \
   -classpath "$stage/android-compile.jar:$stage/classes.jar:$stage/tess-api.jar:$deps/jsoup.jar" -d "$stage/classes" \
-  $(find src -name '*.java' -type f | LC_ALL=C sort)
+  $(find src -name '*.java' -type f | LC_ALL=C sort) "${extra_java[@]}"
 jar_files=()
 for x in bcprov bcpkix bcutil; do
   python3 - "$deps/$x.jar" "$stage/$x.jar" <<'PY'

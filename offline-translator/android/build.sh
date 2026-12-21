@@ -5,7 +5,7 @@ cd "$(dirname "$0")/.."
 work=$(mktemp -d "$PWD/build.XXXXXXXX")
 trap 'rm -rf "$work"' EXIT
 mkdir -p "$work/classes" "$work/dex" "$work/assets/web/models" output
-cp web/{index.html,style.css,app.mjs,engine.mjs,document.mjs,model-run.mjs,lexicon.mjs} "$work/assets/web/"
+cp web/{index.html,style.css,app.mjs,engine.mjs,document.mjs,model-run.mjs,lexicon.mjs,initial.mjs} "$work/assets/web/"
 cp -R web/{runtime,lexicon} "$work/assets/web/"
 test -d web/models/nllb
 mkdir -p "$work/assets/web/models/nllb"

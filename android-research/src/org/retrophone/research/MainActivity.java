@@ -74,8 +74,8 @@ public final class MainActivity extends Activity {
         manual.setOnClickListener(v->askManual(query.getText().toString().trim()));
         LinearLayout tools=new LinearLayout(this);tools.setOrientation(LinearLayout.HORIZONTAL);
         tools.addView(manual,new LinearLayout.LayoutParams(0,-2,1));
-        Button translator=button("Переводчик",false);
-        translator.setOnClickListener(v->askTranslateText());
+        Button translator=button(offlineTranslatorAvailable()?"Офлайн-переводчик":"Переводчик",false);
+        translator.setOnClickListener(v->{if(offlineTranslatorAvailable())openOfflineTranslator("","");else askTranslateText();});
         tools.addView(translator,new LinearLayout.LayoutParams(0,-2,1));
         root.addView(tools);
         searchState=label("",14,TEXT);searchState.setPadding(0,px(4),0,px(4));searchState.setVisibility(View.GONE);root.addView(searchState);
@@ -1190,16 +1190,39 @@ public final class MainActivity extends Activity {
         });
         LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=px(9);list.addView(box,lp);
     }
+    private static final String OFFLINE_TRANSLATOR="org.retrophone.translate.offline.TranslatorActivity";
+    private static final int OFFLINE_INPUT_LIMIT=16000;
+    private boolean offlineTranslatorAvailable(){
+        try{getPackageManager().getActivityInfo(new ComponentName(getPackageName(),OFFLINE_TRANSLATOR),0);return true;}
+        catch(android.content.pm.PackageManager.NameNotFoundException e){return false;}
+    }
+    private void openOfflineTranslator(String original,String location){
+        Intent intent=new Intent().setClassName(getPackageName(),OFFLINE_TRANSLATOR);
+        intent.putExtra("org.retrophone.translate.INPUT",original);
+        intent.putExtra("org.retrophone.translate.LOCATION",location);
+        try{startActivity(intent);}
+        catch(ActivityNotFoundException e){message("Офлайн-переводчик недоступен в этой сборке.");}
+    }
+    private void translateExtractedLocation(String location,String original){
+        if(original.trim().isEmpty()){message("Здесь нет распознанного текста для перевода.");return;}
+        if(!offlineTranslatorAvailable()){showTranslation(location,PageTranslation.split(original));return;}
+        if(original.length()<=OFFLINE_INPUT_LIMIT){openOfflineTranslator(original,location);return;}
+        List<String> parts=PageTranslation.split(original);
+        String[] names=new String[parts.size()];
+        for(int i=0;i<names.length;i++)names[i]="Часть "+(i+1)+" из "+parts.size();
+        new AlertDialog.Builder(this).setTitle("Длинный текст · выбери часть")
+                .setItems(names,(d,w)->openOfflineTranslator(parts.get(w),location+" · "+names[w]))
+                .setNegativeButton("Отмена",null).show();
+    }
     private void readTranslation(LibraryStore.Hit hit,Button button){
         final int gen=viewGeneration;button.setEnabled(false);
         reader.execute(()->{
             try{
-                List<String> parts=PageTranslation.split(db.indexedLocation(hit));
+                String original=db.indexedLocation(hit);
                 ui(()->{
                     button.setEnabled(true);
                     if(gen!=viewGeneration)return;
-                    if(parts.isEmpty()){message("Здесь нет распознанного текста для перевода.");return;}
-                    showTranslation(hit.title+" · "+hit.location(),parts);
+                    translateExtractedLocation(hit.title+" · "+hit.location(),original);
                 });
             }catch(Exception e){ui(()->{
                 button.setEnabled(true);

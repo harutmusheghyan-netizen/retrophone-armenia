@@ -26,8 +26,15 @@ public final class TranslatorActivity extends Activity {
     private Button first,second;
     private TextView status;
     private WebView screen;
+    private String initialPayload="{\"text\":\"\",\"location\":\"\"}";
     @Override public void onCreate(Bundle b){
         super.onCreate(b);
+        String input=getIntent().getStringExtra("org.retrophone.translate.INPUT");
+        String location=getIntent().getStringExtra("org.retrophone.translate.LOCATION");
+        if(input!=null&&input.length()<=16000){
+            initialPayload="{\"text\":"+org.json.JSONObject.quote(input)+",\"location\":"+
+                    org.json.JSONObject.quote(location!=null&&location.length()<=540?location:"")+"}";
+        }
         LinearLayout root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);
         status=new TextView(this);status.setPadding(14,8,14,4);root.addView(status);
         LinearLayout bar=new LinearLayout(this);root.addView(bar);
@@ -49,6 +56,8 @@ public final class TranslatorActivity extends Activity {
                     return reject(403);
                 String path=uri.getPath();
                 if(path==null||path.contains("..")||path.contains("\\"))return reject(403);
+                if(path.equals("/initial-text"))return response("application/json",new ByteArrayInputStream(
+                    initialPayload.getBytes(StandardCharsets.UTF_8)));
                 if(path.equals("/models-ready"))return response("application/json",new ByteArrayInputStream(
                     ("{\"ready\":"+(installed(0)&&installed(1))+"}").getBytes(StandardCharsets.UTF_8)));
                 String asset=path.substring(1);
@@ -62,7 +71,16 @@ public final class TranslatorActivity extends Activity {
                 }catch(IOException e){return reject(404);}
             }
         });
-        setContentView(root);refresh();screen.loadUrl(ENTRY);
+        root.setOnApplyWindowInsetsListener((v,insets)->{
+            if(android.os.Build.VERSION.SDK_INT>=30){
+                android.graphics.Insets i=insets.getInsets(android.view.WindowInsets.Type.systemBars()|
+                        android.view.WindowInsets.Type.displayCutout()|android.view.WindowInsets.Type.ime());
+                v.setPadding(i.left,i.top,i.right,i.bottom);
+            }else v.setPadding(insets.getSystemWindowInsetLeft(),insets.getSystemWindowInsetTop(),
+                    insets.getSystemWindowInsetRight(),insets.getSystemWindowInsetBottom());
+            return insets;
+        });
+        setContentView(root);root.requestApplyInsets();refresh();screen.loadUrl(ENTRY);
     }
     private File model(int i){return new File(getFilesDir(),NAMES[i]);}
     private boolean installed(int i){return model(i).isFile()&&model(i).length()==SIZE[i];}

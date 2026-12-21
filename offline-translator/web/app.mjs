@@ -1,6 +1,7 @@
 import { translateText } from './engine.mjs';
 import { dictionaryText } from './lexicon.mjs';
 import { MAX_LENGTH } from './document.mjs';
+import { initialText,guessLanguage } from './initial.mjs';
 const el=id=>document.getElementById(id);
 function show(s){el('status').textContent=s;}
 let cancel;
@@ -40,3 +41,15 @@ el('input').addEventListener('input',history);
 el('translate').addEventListener('click',()=>run(translateText,true));
 el('dictionary').addEventListener('click',()=>run(dictionaryText,false));
 history();
+
+initialText().then(data=>{
+ if(!data || el('input').value || cancel)return;
+ el('input').value=data.text;
+ el('context').textContent=data.location;
+ const lang=guessLanguage(data.text);
+ if(lang){
+   el('from').value=lang;
+   if(el('to').value===lang)el('to').value=lang==='hy'?'ru':'hy';
+ }
+ history();
+});
