@@ -37,6 +37,7 @@ final class GlobalSearch {
         if(q.codePoints().anyMatch(c->c>=0x0400&&c<=0x052f))return "ru";
         return q.codePoints().anyMatch(Character::isLetter)?"en":"ru";
     }
+    static boolean exactDoi(String q){return q.matches("10\\.[0-9]{4,9}/[^\\s]{1,180}");}
     static String browserUrl(String q){return "https://www.google.com/search?q="+enc(checked(q));}
     private static String checked(String q){
         if(q==null||q.trim().isEmpty()||q.length()>320)throw new IllegalArgumentException("Введите запрос до 320 символов.");
@@ -49,18 +50,22 @@ final class GlobalSearch {
         if(mode==Mode.BOOKS)return WikisourceBooks.discover(q,transport);
         String base="";
         URL endpoint;
+        boolean doiLookup=mode==Mode.PAPER && exactDoi(q);
         switch(mode){
             case LIBRARY:
                 endpoint=new URL("https://openlibrary.org/search.json?limit=5&fields=key,title,author_name,first_publish_year&q="+escaped);
                 break;
             case PAPER:
-                endpoint=new URL("https://api.crossref.org/works?rows=5&select=DOI,title,published,publisher&query.bibliographic="+escaped);
+                endpoint=doiLookup ? new URL("https://api.crossref.org/works/"+escaped.replace("+","%20")) :
+                    new URL("https://api.crossref.org/works?rows=5&select=DOI,title,published,publisher&query.bibliographic="+escaped);
                 break;
             default:
                 base="https://"+lang+".wikipedia.org";
                 endpoint=new URL(base+"/w/api.php?action=query&generator=search&gsrnamespace=0&gsrlimit=4&prop=extracts&exintro=1&explaintext=1&exlimit=4&exchars=300&format=json&formatversion=2&gsrsearch="+escaped);
         }
-        JSONObject document=transport.get(endpoint);
+        JSONObject document;
+        try{document=transport.get(endpoint);}
+        catch(FileNotFoundException e){if(doiLookup)return Collections.emptyList();throw e;}
         if(document.has("error")||(mode==Mode.PAPER&&!"ok".equals(document.optString("status"))))throw new IOException("Источник вернул ошибку.");
         List<Hit> out=new ArrayList<>();
         if(mode==Mode.WIKI){
@@ -83,12 +88,13 @@ final class GlobalSearch {
                 out.add(new Hit(title,info,"https://openlibrary.org"+key,i));
             }
         } else {
-            JSONObject message=document.optJSONObject("message");JSONArray hits=message==null?null:message.optJSONArray("items");
+            JSONObject message=document.optJSONObject("message");JSONArray hits=message==null?null:doiLookup?new JSONArray().put(message):message.optJSONArray("items");
             if(hits!=null)for(int i=0;i<Math.min(5,hits.length());i++){
                 JSONObject h=hits.optJSONObject(i);if(h==null)continue;
                 JSONArray titles=h.optJSONArray("title");String title=titles==null?"":titles.optString(0,"");
                 String doi=h.optString("DOI");
                 if(title.trim().isEmpty()||!doi.matches("10\\.[0-9]{4,9}/[^\\s]{1,180}"))continue;
+                if(doiLookup&&!q.equalsIgnoreCase(doi))continue;
                 int split=doi.indexOf('/');
                 String url="https://doi.org/"+doi.substring(0,split+1)+enc(doi.substring(split+1)).replace("+","%20");
                 out.add(new Hit(title,h.optString("publisher")+" · DOI: "+doi,url,i));
@@ -104,7 +110,10 @@ final class GlobalSearch {
         c.setRequestProperty("Accept","application/json");c.setRequestProperty("Accept-Encoding","identity");
         c.setRequestProperty("User-Agent","RetroPhoneResearchAndroid/0.1.4 (https://github.com/harutmusheghyan-netizen/retrophone-armenia)");
         try{
-            if(c.getResponseCode()!=200)throw new IOException("Сервис временно недоступен.");
+            int status=c.getResponseCode();
+            if(status==404&&"api.crossref.org".equals(url.getHost())&&url.getPath().startsWith("/works/"))
+                throw new FileNotFoundException("DOI не найден.");
+            if(status!=200)throw new IOException("Сервис временно недоступен.");
             try(InputStream in=c.getInputStream()){
                 return new JSONObject(new String(ReaderCore.bounded(in,url.getHost().endsWith(".wikisource.org")?900_000:256_000),StandardCharsets.UTF_8));
             }

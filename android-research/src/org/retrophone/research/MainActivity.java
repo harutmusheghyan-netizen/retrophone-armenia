@@ -362,7 +362,7 @@ public final class MainActivity extends Activity {
         
         if(!getPreferences(MODE_PRIVATE).getBoolean("webNoticeAccepted",false)){
             new AlertDialog.Builder(this).setTitle("Поиск в открытых источниках")
-                .setMessage("Некоторые источники получают введённый запрос. В Project Gutenberg поиск названия и фразы выполняется на телефоне; по сети загружается только выбранная книга. Ваши файлы и локальный индекс не передаются.")
+                .setMessage("Некоторые источники получают введённый запрос или его сокращённый вариант. В Project Gutenberg поиск названия и фразы выполняется на телефоне; по сети загружается только выбранная книга. Ваши файлы и локальный индекс не передаются.")
                 .setNegativeButton("Отмена",null).setPositiveButton("Искать",(d,w)->{
                     getPreferences(MODE_PRIVATE).edit().putBoolean("webNoticeAccepted",true).apply();
                     fetchInternet(q,null);
@@ -380,6 +380,10 @@ public final class MainActivity extends Activity {
         InputMethodManager im=(InputMethodManager)getSystemService(INPUT_METHOD_SERVICE);
         if(im!=null)im.hideSoftInputFromWindow(query.getWindowToken(),0);
         list.removeAllViews();message(mode==null?"Выберите, где искать:":"Ищу в "+mode.source+"…");
+        if(mode==null && !ReaderCore.terms(q,1).isEmpty()){
+            Button adaptive=button("Подобрать источники по вопросу",true);
+            adaptive.setOnClickListener(v->runAdaptive(q));list.addView(adaptive);
+        }
         Button automatic=button("Книга + фраза · искать сразу в двух библиотеках",mode==null);
         automatic.setOnClickListener(v->askUnified(q,""));
         list.addView(automatic);
@@ -428,21 +432,53 @@ public final class MainActivity extends Activity {
                     if(hits.isEmpty())message("В "+mode.source+" ничего не найдено. Попробуйте другой источник.");
                     else{
                         message(mode.source+" · результатов: "+hits.size());
-                        for(GlobalSearch.Hit h:hits){
-                            LinearLayout card=column();card.setBackground(background(CARD));card.setPadding(px(12),px(8),px(12),px(8));
-                            TextView title=label(h.title,16,TEXT);title.setTypeface(null,Typeface.BOLD);card.addView(title);
-                            card.addView(label(mode.source+" · "+mode.kind,13,GOLD));
-                            if(!h.excerpt.isEmpty())card.addView(label(h.excerpt,15,TEXT));
-                            if(h.work!=null){
-                                Button inside=button("Искать внутри книги",true);inside.setOnClickListener(v->askBookPhrase(h.work,q));card.addView(inside);
-                            }
-                            Button open=button("Открыть источник",false);open.setOnClickListener(v->openPublicLink(h.url));card.addView(open);
-                            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.topMargin=px(8);list.addView(card,lp);
-                        }
+                        for(GlobalSearch.Hit h:hits)showGlobalHit(h,mode.source,mode.kind,q);
                     }
                 });
             }catch(Exception e){
                 ui(()->{if(gen==viewGeneration)message(mode.source+" не ответил. Попробуйте другой источник или браузер.");});
+            }
+        });
+    }
+    private void showGlobalHit(GlobalSearch.Hit h,String source,String kind,String originalQuery){
+        LinearLayout card=column();card.setBackground(background(CARD));card.setPadding(px(12),px(8),px(12),px(8));
+        TextView title=label(h.title,16,TEXT);title.setTypeface(null,Typeface.BOLD);card.addView(title);
+        card.addView(label(source+" · "+kind,13,GOLD));
+        if(!h.excerpt.isEmpty())card.addView(label(h.excerpt,15,TEXT));
+        if(h.work!=null){
+            Button inside=button("Искать внутри книги",true);inside.setOnClickListener(v->askBookPhrase(h.work,originalQuery));card.addView(inside);
+        }
+        Button open=button("Открыть источник",false);open.setOnClickListener(v->openPublicLink(h.url));card.addView(open);
+        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.topMargin=px(8);list.addView(card,lp);
+    }
+    private void runAdaptive(String q){
+        final int gen=++viewGeneration;
+        cancelWeb();list.removeAllViews();
+        message("Подбираю источник по вопросу…");
+        Button back=button("Выбрать источник вручную",false);
+        back.setOnClickListener(v->fetchInternet(q,null));list.addView(back);
+        webJob=network.submit(()->{
+            try{
+                List<AdaptiveSearch.Attempt> attempts=AdaptiveSearch.search(q);
+                ui(()->{
+                    if(gen!=viewGeneration)return;
+                    boolean found=false,unavailable=false;
+                    for(AdaptiveSearch.Attempt attempt:attempts){
+                        String prefix=attempt.step.source.label+" · ";
+                        if(attempt.status==AdaptiveSearch.Status.UNAVAILABLE){
+                            unavailable=true;list.addView(label(prefix+"не ответил",14,MUTED));continue;
+                        }
+                        if(attempt.status==AdaptiveSearch.Status.EMPTY){
+                            list.addView(label(prefix+"ничего не найдено",14,MUTED));continue;
+                        }
+                        found=true;list.addView(label(prefix+"результатов: "+attempt.hits.size(),14,GOLD));
+                        for(GlobalSearch.Hit h:attempt.hits)
+                            showGlobalHit(h,attempt.step.source.label,attempt.step.source.kind,attempt.step.query);
+                    }
+                    message(found?"Найдены материалы по запросу.":"Нет результатов"+(unavailable?" · часть источников недоступна.":"."));
+                });
+            }catch(Exception e){
+                ui(()->{if(gen==viewGeneration)message("Поиск не завершился. Попробуйте изменить запрос или выбрать источник.");});
             }
         });
     }
