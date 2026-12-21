@@ -32,6 +32,7 @@ public final class MainActivity extends Activity {
     private int cachedGutenbergId;
     private String cachedGutenbergText;
     private int viewGeneration;
+    private String translationKey="";
     private LibraryStore db;private LinearLayout list;private EditText query;private TextView state,filter,searchState;private Button add,search,books;
     private Button resumePdf;
     private AlertDialog incomingPdfDialog;
@@ -69,7 +70,12 @@ public final class MainActivity extends Activity {
         controls.addView(internet,new LinearLayout.LayoutParams(px(100),px(49)));root.addView(controls);
         Button manual=button("Ответ из инструкции",false);
         manual.setOnClickListener(v->askManual(query.getText().toString().trim()));
-        root.addView(manual);
+        LinearLayout tools=new LinearLayout(this);tools.setOrientation(LinearLayout.HORIZONTAL);
+        tools.addView(manual,new LinearLayout.LayoutParams(0,-2,1));
+        Button translator=button("Переводчик",false);
+        translator.setOnClickListener(v->askTranslateText());
+        tools.addView(translator,new LinearLayout.LayoutParams(0,-2,1));
+        root.addView(tools);
         searchState=label("",14,TEXT);searchState.setPadding(0,px(4),0,px(4));searchState.setVisibility(View.GONE);root.addView(searchState);
         root.addView(toolbar);
         resumePdf=button("Продолжить OCR",true);resumePdf.setVisibility(View.GONE);
@@ -1168,6 +1174,8 @@ public final class MainActivity extends Activity {
                 catch(Exception e){ui(()->{mark.setEnabled(true);message("Не удалось сохранить закладку.");});}
             });
         });
+        Button translate=button("page".equals(h.type)?"Перевести страницу":"Перевести раздел",false);box.addView(translate);
+        translate.setOnClickListener(v->readTranslation(h,translate));
         Button open=button("Открыть фрагмент",false);box.addView(open);
         open.setOnClickListener(v->{
             AlertDialog.Builder dlg=new AlertDialog.Builder(this).setTitle(h.title).setMessage(h.location()+"\n\n"+h.body).setPositiveButton("Закрыть",null);
@@ -1179,6 +1187,115 @@ public final class MainActivity extends Activity {
             dlg.show();
         });
         LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=px(9);list.addView(box,lp);
+    }
+    private void readTranslation(LibraryStore.Hit hit,Button button){
+        final int gen=viewGeneration;button.setEnabled(false);
+        reader.execute(()->{
+            try{
+                List<String> parts=PageTranslation.split(db.indexedLocation(hit));
+                ui(()->{
+                    button.setEnabled(true);
+                    if(gen!=viewGeneration)return;
+                    if(parts.isEmpty()){message("Здесь нет распознанного текста для перевода.");return;}
+                    showTranslation(hit.title+" · "+hit.location(),parts);
+                });
+            }catch(Exception e){ui(()->{
+                button.setEnabled(true);
+                if(gen==viewGeneration)message("Не удалось прочитать текст для перевода.");
+            });}
+        });
+    }
+    private void askTranslateText(){
+        LinearLayout form=column();form.setPadding(px(16),px(8),px(16),px(10));
+        EditText input=new EditText(this);
+        input.setHint("Введи или вставь текст");
+        input.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+        input.setMaxLines(5);input.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(18_000)});
+        form.addView(input);
+        form.addView(label("Короткие фразы из словаря переводятся без интернета. Для произвольного текста можно отдельно подключить Google Cloud.",14,MUTED));
+        AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Переводчик").setView(form)
+                .setNegativeButton("Отмена",null).setPositiveButton("Выбрать язык",null).create();
+        dialog.setOnShowListener(v->dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(w->{
+            List<String> parts=PageTranslation.split(input.getText().toString());
+            if(parts.isEmpty()){input.setError("Введите текст");return;}
+            dialog.dismiss();showTranslation("Введённый текст",parts);
+        }));
+        dialog.show();
+    }
+    private void showTranslation(String location,List<String> parts){
+        LinearLayout form=column();form.setPadding(px(16),px(8),px(16),px(10));
+        ScrollView scroll=new ScrollView(this);scroll.addView(form);
+        form.addView(label(location,15,GOLD));
+        form.addView(label("Без интернета доступны только фразы из словаря. Полный перевод показывает результат здесь же при подключении Google Cloud.",14,MUTED));
+        int[] index={0}, generation={0};
+        TextView part=label("",14,GOLD), text=label("",15,TEXT), result=label("",15,TEXT);
+        text.setTextIsSelectable(true);result.setTextIsSelectable(true);
+        form.addView(part);
+        Button previous=button("Предыдущая часть",false),next=button("Следующая часть",false);
+        Runnable render=()->{
+            generation[0]++;
+            part.setText("Оригинал · часть "+(index[0]+1)+" из "+parts.size());
+            text.setText(parts.get(index[0]));result.setText("");previous.setEnabled(index[0]>0);next.setEnabled(index[0]+1<parts.size());
+        };
+        if(parts.size()>1){
+            form.addView(previous);form.addView(next);
+            previous.setOnClickListener(v->{index[0]--;render.run();});
+            next.setOnClickListener(v->{index[0]++;render.run();});
+        }
+        for(PageTranslation.Language lang:PageTranslation.Language.values()){
+            Button go=button(lang.label,false);form.addView(go);
+            go.setOnClickListener(v->{
+                String original=parts.get(index[0]);
+                int request=++generation[0];
+                String local=PageTranslation.offline(original,lang);
+                if(!local.isEmpty()){result.setText(lang.label+" · офлайн-словарь\n"+local);return;}
+                result.setText("Этой фразы нет в офлайн-словаре.");
+                if(translationKey.isEmpty())askTranslationKey();
+                else confirmTranslation(original,lang,result,generation,request);
+            });
+        }
+        Button settings=button("Подключить или отключить онлайн-перевод",false);
+        settings.setOnClickListener(v->askTranslationKey());form.addView(settings);
+        form.addView(result);form.addView(text);render.run();
+        AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Переводчик").setView(scroll)
+                .setPositiveButton("Закрыть",null).create();
+        dialog.setOnDismissListener(v->generation[0]++);
+        dialog.show();
+    }
+    private void askTranslationKey(){
+        EditText input=new EditText(this);
+        input.setHint("Ключ Google Cloud (не присылай в чат)");
+        input.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        input.setSingleLine(true);
+        AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Подключение онлайн-перевода")
+            .setMessage("Нужен ключ проекта с включённым Cloud Translation API. Запросы могут оплачиваться по тарифу проекта. Ключ действует до закрытия приложения. Сам по себе он ничего не отправляет.")
+            .setView(input).setNegativeButton("Отмена",null)
+            .setNeutralButton("Отключить",(d,w)->translationKey="")
+            .setPositiveButton("Подключить",null).create();
+        dialog.setOnShowListener(v->dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(w->{
+            String key=input.getText().toString().trim();
+            if(!TranslationCloud.validKey(key)){input.setError("Проверь формат ключа");return;}
+            translationKey=key;dialog.dismiss();
+        }));
+        dialog.show();
+    }
+    private void confirmTranslation(String original,PageTranslation.Language lang,TextView result,int[] generation,int gen){
+        new AlertDialog.Builder(this).setTitle("Отправить текст в Google Cloud?")
+            .setMessage("Будет отправлена только выбранная часть, без имени книги и ссылки. Перевод на "+lang.label+" появится в приложении. Возможна оплата по тарифу твоего проекта.")
+            .setNegativeButton("Отмена",null)
+            .setPositiveButton("Перевести",(d,w)->{
+                String key=translationKey;
+                if(!TranslationCloud.validKey(key))return;
+                result.setText("Перевожу…");
+                network.execute(()->{
+                    String output;
+                    try{output=lang.label+" · машинный перевод\n"+TranslationCloud.translate(original,lang,key);}
+                    catch(IOException e){output=e.getMessage();}
+                    catch(Exception e){output="Не удалось получить перевод.";}
+                    final String answer=output;
+                    ui(()->{if(gen==generation[0])result.setText(answer);});
+                });
+            }).show();
     }
     private void backupOptions(){
         if(busy)return;

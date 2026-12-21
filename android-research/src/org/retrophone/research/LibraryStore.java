@@ -94,6 +94,18 @@ final class LibraryStore extends SQLiteOpenHelper {
         }
         return hits;
     }
+    String indexedLocation(Hit hit)throws IOException{
+        StringBuilder page=new StringBuilder();
+        try(Cursor c=getReadableDatabase().rawQuery(
+                "SELECT body FROM passages WHERE book_id=? AND type=? AND number=? ORDER BY id",
+                new String[]{hit.bookId,hit.type,Integer.toString(hit.number)})){
+            while(c.moveToNext()){
+                PageTranslation.appendPassage(page,c.getString(0));
+                if(page.length()>ReaderCore.MAX_TEXT)throw new IOException("Слишком много текста в одном разделе.");
+            }
+        }
+        return page.toString();
+    }
     List<Summary> findBooks(String question,String only){
         List<String> terms=ReaderCore.terms(question,15);
         List<Summary> matches=new ArrayList<>();if(terms.isEmpty())return matches;
