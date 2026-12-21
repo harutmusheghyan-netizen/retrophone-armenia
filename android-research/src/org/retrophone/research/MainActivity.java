@@ -238,6 +238,9 @@ public final class MainActivity extends Activity {
         Button automatic=button("Книга + фраза · искать сразу в двух библиотеках",mode==null);
         automatic.setOnClickListener(v->askUnified(q,""));
         list.addView(automatic);
+        Button gallica=button("Книги и сканы · Gallica (BnF)",false);
+        gallica.setOnClickListener(v->askGallica(q,"",""));
+        list.addView(gallica);
         if(q.trim().isEmpty()){
             list.addView(label("Для поиска по одному источнику сначала введите запрос на главном экране.",15,MUTED));
             return;
@@ -281,6 +284,58 @@ public final class MainActivity extends Activity {
             }catch(Exception e){
                 ui(()->{if(gen==viewGeneration)message(mode.source+" не ответил. Попробуйте другой источник или браузер.");});
             }
+        });
+    }
+    private void askGallica(String title,String author,String phrase){
+        LinearLayout form=column();form.setPadding(px(20),0,px(20),0);
+        EditText name=gallicaField(form,"Название книги",title,200);
+        EditText creator=gallicaField(form,"Автор (необязательно)",author,100);
+        EditText words=gallicaField(form,"Фраза внутри книги (необязательно)",phrase,150);
+        form.addView(label("Эти поля отправляются в Gallica. Совпадение по OCR ведёт к скану, а не к проверенной цитате.",13,MUTED));
+        AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Gallica · Национальная библиотека Франции").setView(form)
+            .setNegativeButton("Отмена",null).setPositiveButton("Искать",null).create();
+        dialog.setOnShowListener(v->dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(w->{
+            if(ReaderCore.terms(name.getText().toString(),1).isEmpty()){name.setError("Введите название книги");return;}
+            GallicaBooks.Query q=new GallicaBooks.Query(name.getText().toString(),creator.getText().toString(),words.getText().toString());
+            dialog.dismiss();fetchGallica(q);
+        }));
+        dialog.show();
+    }
+    private EditText gallicaField(LinearLayout group,String hint,String initial,int limit){
+        EditText f=new EditText(this);f.setSingleLine(true);f.setHint(hint);
+        f.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(limit)});
+        f.setText(ReaderCore.clip(initial,limit));group.addView(f);return f;
+    }
+    private void fetchGallica(GallicaBooks.Query q){
+        int gen=++viewGeneration;cancelWeb();list.removeAllViews();
+        message(q.inText()?"Ищу по распознанному тексту Gallica…":"Ищу в каталоге Gallica…");
+        Button edit=button("Изменить запрос Gallica",true);list.addView(edit);
+        edit.setOnClickListener(v->askGallica(q.title,q.author,q.phrase));
+        Button cancel=button("Отменить поиск",false);list.addView(cancel);
+        cancel.setOnClickListener(v->fetchInternet(q.title,null));
+        webJob=network.submit(()->{
+            try{
+                GallicaBooks.Result r=GallicaBooks.search(q);
+                ui(()->{
+                    if(gen!=viewGeneration)return;
+                    cancel.setText("К выбору источников");
+                    if(r.books.isEmpty())message(q.inText()?"По этой фразе Gallica не показала изданий. Это не доказывает, что фразы нет в скане.":"Каталог Gallica не показал изданий по этому названию.");
+                    else message((q.inText()?"Совпадения в индексе OCR (не цитаты): ":"Карточки из каталога Gallica: ")+r.books.size());
+                    for(GallicaBooks.Book b:r.books){
+                        LinearLayout card=sourceCard();card.addView(label(b.title,16,TEXT));
+                        String meta=(b.author.isEmpty()?"":b.author)+(b.date.isEmpty()?"":" · "+b.date);
+                        if(!meta.isEmpty())card.addView(label(meta,14,MUTED));
+                        card.addView(label(q.inText()?"Gallica · совпадение по распознанному тексту":"Gallica · библиографическая запись",13,GOLD));
+                        Button open=button("Открыть издание и проверить скан",false);card.addView(open);
+                        open.setOnClickListener(v->openPublicLink(b.url()));appendSourceCard(card);
+                    }
+                    if(q.inText()){
+                        Button catalog=button("Искать только по названию и автору",false);list.addView(catalog);
+                        catalog.setOnClickListener(v->fetchGallica(new GallicaBooks.Query(q.title,q.author,"")));
+                    }
+                });
+            }catch(GallicaBooks.SlowDown e){ui(()->{if(gen==viewGeneration)message(e.getMessage());});}
+            catch(Exception e){ui(()->{if(gen==viewGeneration)message("Gallica не ответила. Это не означает, что книги нет.");});}
         });
     }
     private void askUnified(String title,String phrase){

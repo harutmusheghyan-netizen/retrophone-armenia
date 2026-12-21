@@ -1,4 +1,4 @@
-# RetroPhone Research for Android · 0.1.5 Preview
+# RetroPhone Research for Android · 0.1.6 Preview
 Standalone native app. INTERNET permission for user-selected sources, no storage-wide permission, no live MCP integration.
 Minimum SDK 29, target SDK 35. The APK includes ARM64 and ARMv7, plus offline English, Russian and Armenian Tesseract models. New PDF scan OCR is local; original DjVu is not decoded by the app. A desktop JSON export preserves the original page and OCR flag. Local OCR does not resume after process death; the computer engine remains the option for that workflow.
 
@@ -33,3 +33,18 @@ Use **В интернете → Книга + фраза · искать сраз
 Gutenberg cards can save an eligible full text to the device using the current private SQLite library; the same ebook ID does not add a second copy. Saving uses the same public-domain/complete UTF-8 safeguards as reading, obeys the two-million-character local text cap, and retains the ebook source. The plain text has no print page numbers. The app does not offer general offline download of Wikisource or third-party catalogs.
 
 The optional offline **По близким техническим терминам** section uses a small multilingual vocabulary (data connections, call forwarding, reset, and battery), not a general semantic or generative model. For explicit model queries like Nokia 6600, it scopes this section to the matching book title; original keyword results remain independent.
+
+### 0.1.6: Gallica (Bibliothèque nationale de France)
+
+**В интернете → Книги и сканы · Gallica (BnF)** takes title, optional author
+and optional phrase. Only these explicit fields are sent to the
+[official SRU service](https://api.bnf.fr/fr/api-gallica-de-recherche). A
+phrase uses the provider's OCR index; the app labels these as indexed
+matches, not verbatim citations, verified pages, or full-text downloads.
+With no phrase the result is a catalog record only. Every edition link
+uses a validated Gallica ARK; a title-only fallback is explicitly chosen.
+No Gallica requests are made by the existing two-source button.
+The client initiates at most one request per seven seconds, does not
+auto-retry, and backs off on 429 including a numeric Retry-After. The
+provider also has its own per-IP limits. No API key or change to database
+schema, production, or app package/signing is required.
