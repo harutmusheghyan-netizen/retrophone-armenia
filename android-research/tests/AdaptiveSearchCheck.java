@@ -17,6 +17,7 @@ public final class AdaptiveSearchCheck {
     public static void main(String[] args)throws Exception{
         step("Найди книгу «Алиса в Стране чудес»",0,AdaptiveSearch.Source.TEXT,"Алиса в Стране чудес");
         step("Նայիր գիրք «Անուշ»",1,AdaptiveSearch.Source.ARCHIVE,"Անուշ");
+        step("Найди книгу «Der Zauberberg»",2,AdaptiveSearch.Source.DNB,"Der Zauberberg");
         step("ISBN 9780141439518",0,AdaptiveSearch.Source.BOOK_CARD,"9780141439518");
         step("Найди книгу «Архив»",0,AdaptiveSearch.Source.TEXT,"Архив");
         step("Find a scientific paper about deep residual learning",0,AdaptiveSearch.Source.PAPER,"deep residual learning");
@@ -41,10 +42,17 @@ public final class AdaptiveSearchCheck {
             if(s.source==AdaptiveSearch.Source.TEXT)throw new SocketTimeoutException();
             return Collections.emptyList();
         });
-        ok(empty.size()==2&&empty.get(0).status==AdaptiveSearch.Status.UNAVAILABLE
+        ok(empty.size()==3&&empty.get(0).status==AdaptiveSearch.Status.UNAVAILABLE
                 &&empty.get(1).status==AdaptiveSearch.Status.EMPTY,"Timeout is not cancelled or empty");
         List<AdaptiveSearch.Attempt> bothEmpty=AdaptiveSearch.search("Find a book Alice",s->Collections.emptyList());
-        ok(bothEmpty.size()==2&&bothEmpty.stream().allMatch(a->a.status==AdaptiveSearch.Status.EMPTY),"Two empty sources distinguished");
+        ok(bothEmpty.size()==3&&bothEmpty.stream().allMatch(a->a.status==AdaptiveSearch.Status.EMPTY),"Three empty sources distinguished");
+        List<AdaptiveSearch.Attempt> dnb=AdaptiveSearch.search("Find a book «Der Zauberberg»",s-> {
+            if(s.source==AdaptiveSearch.Source.ARCHIVE)throw new IOException("temporary");
+            return s.source==AdaptiveSearch.Source.DNB?Collections.singletonList(new GlobalSearch.Hit(
+                    "Der Zauberberg / Thomas Mann","Карточка","https://d-nb.info/123456789",0)):Collections.emptyList();
+        });
+        ok(dnb.size()==3&&dnb.get(0).status==AdaptiveSearch.Status.EMPTY&&dnb.get(1).status==AdaptiveSearch.Status.UNAVAILABLE
+                &&dnb.get(2).status==AdaptiveSearch.Status.FOUND&&dnb.get(2).hits.get(0).archive==null,"DNB metadata after two failed sources");
         ok(AdaptiveSearch.search("Find a book Alice",s->{
             if(s.source!=AdaptiveSearch.Source.TEXT)throw new AssertionError("Unnecessary fallback");
             return Collections.singletonList(hit);

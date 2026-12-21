@@ -9,7 +9,7 @@ final class BookCatalogs {
     enum Source{
         GUTENBERG("Project Gutenberg",true),WIKISOURCE("Викитека",false),
         ARCHIVE("Internet Archive",false),GALLICA("Gallica (BnF)",false),
-        LOC("Подборка Библиотеки Конгресса",true),ARMENIAN("Армянские рукописи",true);
+        LOC("Подборка Библиотеки Конгресса",true),ARMENIAN("Армянские рукописи",true),DNB("Немецкая национальная библиотека",false);
         final String label;final boolean local;
         Source(String label,boolean local){this.label=label;this.local=local;}
     }
@@ -80,6 +80,10 @@ final class BookCatalogs {
             case LOC:
                 for(LocBooks.Item i:LocBooks.search(q))
                     hits.add(new Hit(i.title,(i.downloadable()?"Проверенный PDF · ":"Карточка · ")+i.shortInfo,i.catalog(),i));
+                break;
+            case DNB:
+                for(DnbBooks.Item b:DnbBooks.search(q))
+                    hits.add(new Hit(b.title,b.note(),b.url(),b));
                 break;
             case ARMENIAN:
                 try(InputStream in=assets.open(ArmenianArchive.ASSET)){

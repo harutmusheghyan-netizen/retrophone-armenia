@@ -408,7 +408,7 @@ public final class MainActivity extends Activity {
         Button automatic=button("Книга + фраза · искать сразу в двух библиотеках",mode==null);
         automatic.setOnClickListener(v->askUnified(q,""));
         list.addView(automatic);
-        Button allBooks=button("Найти книгу в шести источниках",mode==null);
+        Button allBooks=button("Найти книгу в семи источниках",mode==null);
         allBooks.setOnClickListener(v->askCatalogs(q));
         list.addView(allBooks);
         Button fromQuestion=button("Вопрос → цитата из инструкции",mode==null);
@@ -570,8 +570,8 @@ public final class MainActivity extends Activity {
     private void askCatalogs(String original){
         LinearLayout form=column();form.setPadding(px(20),0,px(20),0);
         EditText field=gallicaField(form,"Название книги или шифр",original,180);
-        form.addView(label("Запрос уйдёт в Викитеку, Gallica и Internet Archive. Gutenberg, подборка Библиотеки Конгресса и армянский каталог ищутся на телефоне. Книги не скачиваются автоматически.",13,MUTED));
-        AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Поиск книги по шести источникам").setView(form)
+        form.addView(label("Запрос уйдёт в Викитеку, Gallica, Internet Archive и каталог Немецкой национальной библиотеки. Gutenberg, подборка Библиотеки Конгресса и армянский каталог ищутся на телефоне. Книги не скачиваются автоматически.",13,MUTED));
+        AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Поиск книги по семи источникам").setView(form)
             .setNegativeButton("Отмена",null).setPositiveButton("Искать",null).create();
         dialog.setOnShowListener(v->dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(w->{
             String title;
@@ -583,7 +583,7 @@ public final class MainActivity extends Activity {
     }
     private void runCatalogs(String title){
         final int gen=++viewGeneration;
-        cancelWeb();list.removeAllViews();message("Ищу книгу в шести источниках…");
+        cancelWeb();list.removeAllViews();message("Ищу книгу в семи источниках…");
         list.addView(label(title,16,GOLD));
         Button edit=button("Изменить название",true);list.addView(edit);edit.setOnClickListener(v->askCatalogs(title));
         Button close=button("Отменить поиск",false);list.addView(close);
@@ -637,6 +637,7 @@ public final class MainActivity extends Activity {
                     Button loc=button("Открыть издание в подборке",false);card.addView(loc);
                     loc.setOnClickListener(v->showLoc(((LocBooks.Item)h.item).id));
                     break;
+                case DNB:
                 case ARMENIAN:break;
             }
             if(h.url!=null&&!h.url.isEmpty())browserButton(card,"Открыть карточку источника",h.url);
@@ -652,6 +653,7 @@ public final class MainActivity extends Activity {
                     case GALLICA:askGallica(title,"","");break;
                     case LOC:showLoc(title);break;
                     case ARMENIAN:showArmenian(title);break;
+                    case DNB:openPublicLink(DnbBooks.browserSearch(title));break;
                 }
             });
         }

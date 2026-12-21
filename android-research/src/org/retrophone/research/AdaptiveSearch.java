@@ -3,11 +3,12 @@ package org.retrophone.research;
 import java.util.*;
 import java.util.regex.*;
 
-/** Explicit online lookup. Flat list of providers, at most one fallback, no downloads. */
+/** Explicit online lookup. Flat list of providers, at most two fallbacks, no downloads. */
 final class AdaptiveSearch {
     enum Source {
         REFERENCE("Википедия","Справочная статья"),
         TEXT("Викитека","Произведение или раздел · можно искать внутри"),
+        DNB("Немецкая национальная библиотека","Карточка каталога · не полный текст"),
         BOOK_CARD("Open Library","Карточка книги · не полный текст"),
         PAPER("Crossref","Запись о статье · не полный текст"),
         SCAN("Gallica (BnF)","Карточка издания · текст и скан не проверены"),
@@ -70,7 +71,10 @@ final class AdaptiveSearch {
             Matcher isbn=ISBN.matcher(q);
             if(isbn.matches())return Collections.singletonList(new Step(Source.BOOK_CARD,isbn.group(1)));
             String title=subject(q,requestTerms+"|"+BOOK);
-            return Arrays.asList(new Step(Source.TEXT,title),new Step(Source.ARCHIVE,ReaderCore.clip(title,180),quoted.reset().find()&&title.length()<=180));
+            String catalogTitle=ReaderCore.clip(title,180);
+            boolean exact=quoted.reset().find()&&title.length()<=180;
+            return Arrays.asList(new Step(Source.TEXT,title),new Step(Source.ARCHIVE,catalogTitle,exact),
+                    new Step(Source.DNB,catalogTitle,exact));
         }
         String shorter=leading(q,requestTerms+"|"+ASK_QUESTION).replaceFirst("[?？՞]+$","").trim();
         return q.equals(shorter)||ReaderCore.terms(shorter,1).isEmpty()?
@@ -94,7 +98,7 @@ final class AdaptiveSearch {
     }
     static List<Attempt> search(String q)throws Exception{return search(q,AdaptiveSearch::lookup);}
     static List<Attempt> search(String q,Lookup lookup)throws Exception{
-        List<Attempt> attempts=new ArrayList<>(2);
+        List<Attempt> attempts=new ArrayList<>(3);
         for(Step step:plan(q)){
             ReaderCore.checkCancelled(()->Thread.currentThread().isInterrupted());
             try{
@@ -137,7 +141,8 @@ final class AdaptiveSearch {
             case PAPER:return GlobalSearch.search(step.query,GlobalSearch.Mode.PAPER);
             case SCAN:
             case ARCHIVE:
-                BookCatalogs.Source catalog=step.source==Source.SCAN?BookCatalogs.Source.GALLICA:BookCatalogs.Source.ARCHIVE;
+            case DNB:
+                BookCatalogs.Source catalog=step.source==Source.SCAN?BookCatalogs.Source.GALLICA:step.source==Source.DNB?BookCatalogs.Source.DNB:BookCatalogs.Source.ARCHIVE;
                 BookCatalogs.Result result=BookCatalogs.get(catalog,step.query,name->{throw new java.io.IOException("Unexpected local source");});
                 if(result.status==BookCatalogs.Status.CANCELLED)throw new InterruptedException();
                 if(result.status==BookCatalogs.Status.UNAVAILABLE)throw new java.io.IOException("Источник не ответил.");
