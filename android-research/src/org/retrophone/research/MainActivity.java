@@ -280,13 +280,34 @@ public final class MainActivity extends Activity {
         });
     }
     private void addBookSearchButton(String id,String title){
-        Button searchBook=button("Искать в этой книге",true);list.addView(searchBook);
+        Button exact=button("Найти точную фразу в этой книге",true);list.addView(exact);
+        exact.setOnClickListener(v->askPhrase(title,p->showExactEditionPhrase(id,title,p)));
+        Button searchBook=button("Искать по словам в этой книге",false);list.addView(searchBook);
         searchBook.setOnClickListener(v->{
             only=id;filter.setText("Книга: "+title);query.setText("");
             message("Введите слово или фразу из этой книги.");
             query.requestFocus();
             InputMethodManager im=(InputMethodManager)getSystemService(INPUT_METHOD_SERVICE);
             if(im!=null)im.showSoftInput(query,InputMethodManager.SHOW_IMPLICIT);
+        });
+    }
+    private void showExactEditionPhrase(String id,String title,String phrase){
+        int gen=++viewGeneration;cancelWeb();list.removeAllViews();
+        only=id;filter.setText("Книга: "+title);query.setText(phrase);
+        message("Ищу точную фразу в выбранном издании без интернета…");
+        list.addView(label(title,16,TEXT));
+        Button again=button("Другая фраза в этом издании",false);list.addView(again);
+        again.setOnClickListener(v->askPhrase(title,p->showExactEditionPhrase(id,title,p)));
+        reader.execute(()->{
+            try{
+                List<LibraryStore.Hit> hits=db.phrase(phrase,id);
+                ui(()->{
+                    if(gen!=viewGeneration)return;
+                    message(hits.isEmpty()?"Фраза не найдена в индексированном тексте этого издания.":
+                            "Точная фраза · "+(hits.size()==40?"первые 40 совпадений по страницам или разделам":hits.size()+" страниц или разделов"));
+                    for(LibraryStore.Hit hit:hits)showHit(hit,phrase);
+                });
+            }catch(Exception e){ui(()->{if(gen==viewGeneration)message("Не удалось прочитать индекс этого издания.");});}
         });
     }
     private void addDownloadedPdfButton(LinearLayout area){
@@ -432,7 +453,7 @@ public final class MainActivity extends Activity {
                     if(hits.isEmpty())message("В "+mode.source+" ничего не найдено. Попробуйте другой источник.");
                     else{
                         message(mode.source+" · результатов: "+hits.size());
-                        for(GlobalSearch.Hit h:hits)showGlobalHit(h,mode.source,mode.kind,q);
+                        for(GlobalSearch.Hit h:hits)showGlobalHit(h,mode.source,mode.kind,q,null);
                     }
                 });
             }catch(Exception e){
@@ -440,13 +461,17 @@ public final class MainActivity extends Activity {
             }
         });
     }
-    private void showGlobalHit(GlobalSearch.Hit h,String source,String kind,String originalQuery){
+    private void showGlobalHit(GlobalSearch.Hit h,String source,String kind,String originalQuery,Runnable backToResults){
         LinearLayout card=column();card.setBackground(background(CARD));card.setPadding(px(12),px(8),px(12),px(8));
         TextView title=label(h.title,16,TEXT);title.setTypeface(null,Typeface.BOLD);card.addView(title);
         card.addView(label(source+" · "+kind,13,GOLD));
         if(!h.excerpt.isEmpty())card.addView(label(h.excerpt,15,TEXT));
         if(h.work!=null){
             Button inside=button("Искать внутри книги",true);inside.setOnClickListener(v->askBookPhrase(h.work,originalQuery));card.addView(inside);
+        }
+        if(h.archive!=null && backToResults!=null){
+            Button check=button("Проверить, есть ли открытый PDF или EPUB",true);
+            check.setOnClickListener(v->archiveDetail(h.archive,backToResults));card.addView(check);
         }
         Button open=button("Открыть источник",false);open.setOnClickListener(v->openPublicLink(h.url));card.addView(open);
         LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.topMargin=px(8);list.addView(card,lp);
@@ -460,27 +485,30 @@ public final class MainActivity extends Activity {
         webJob=network.submit(()->{
             try{
                 List<AdaptiveSearch.Attempt> attempts=AdaptiveSearch.search(q);
-                ui(()->{
-                    if(gen!=viewGeneration)return;
-                    boolean found=false,unavailable=false;
-                    for(AdaptiveSearch.Attempt attempt:attempts){
-                        String prefix=attempt.step.source.label+" · ";
-                        if(attempt.status==AdaptiveSearch.Status.UNAVAILABLE){
-                            unavailable=true;list.addView(label(prefix+"не ответил",14,MUTED));continue;
-                        }
-                        if(attempt.status==AdaptiveSearch.Status.EMPTY){
-                            list.addView(label(prefix+"ничего не найдено",14,MUTED));continue;
-                        }
-                        found=true;list.addView(label(prefix+"результатов: "+attempt.hits.size(),14,GOLD));
-                        for(GlobalSearch.Hit h:attempt.hits)
-                            showGlobalHit(h,attempt.step.source.label,attempt.step.source.kind,attempt.step.query);
-                    }
-                    message(found?"Найдены материалы по запросу.":"Нет результатов"+(unavailable?" · часть источников недоступна.":"."));
-                });
+                ui(()->{if(gen==viewGeneration)renderAdaptive(q,attempts);});
             }catch(Exception e){
                 ui(()->{if(gen==viewGeneration)message("Поиск не завершился. Попробуйте изменить запрос или выбрать источник.");});
             }
         });
+    }
+    private void renderAdaptive(String q,List<AdaptiveSearch.Attempt> attempts){
+        ++viewGeneration;cancelWeb();list.removeAllViews();
+        Button back=button("Выбрать источник вручную",false);list.addView(back);
+        back.setOnClickListener(v->fetchInternet(q,null));
+        boolean found=false,unavailable=false;
+        for(AdaptiveSearch.Attempt attempt:attempts){
+            String prefix=attempt.step.source.label+" · ";
+            if(attempt.status==AdaptiveSearch.Status.UNAVAILABLE){
+                unavailable=true;list.addView(label(prefix+"не ответил",14,MUTED));continue;
+            }
+            if(attempt.status==AdaptiveSearch.Status.EMPTY){
+                list.addView(label(prefix+"ничего не найдено",14,MUTED));continue;
+            }
+            found=true;list.addView(label(prefix+"результатов: "+attempt.hits.size(),14,GOLD));
+            for(GlobalSearch.Hit h:attempt.hits)showGlobalHit(h,attempt.step.source.label,attempt.step.source.kind,
+                    attempt.step.query,()->renderAdaptive(q,attempts));
+        }
+        message(found?"Найдены материалы по запросу.":"Нет результатов"+(unavailable?" · часть источников недоступна.":"."));
     }
     private void askManual(String initial){
         LinearLayout form=column();form.setPadding(px(20),0,px(20),0);
@@ -742,10 +770,13 @@ public final class MainActivity extends Activity {
         });
     }
     private void archiveDetail(InternetArchiveBooks.Item book,String q){
+        archiveDetail(book,()->showInternetArchive(q));
+    }
+    private void archiveDetail(InternetArchiveBooks.Item book,Runnable returnToSearch){
         int gen=++viewGeneration;cancelWeb();list.removeAllViews();message("Проверяю лицензию и файлы издания…");
         list.addView(label(book.title,16,TEXT));
         browserButton(list,"Открыть карточку в Internet Archive",book.url());
-        Button back=button("Назад к поиску",false);list.addView(back);back.setOnClickListener(v->showInternetArchive(q));
+        Button back=button("Назад к результатам",false);list.addView(back);back.setOnClickListener(v->returnToSearch.run());
         webJob=network.submit(()->{
             try{
                 List<InternetArchiveBooks.Resource> options=InternetArchiveBooks.options(book);
@@ -784,14 +815,16 @@ public final class MainActivity extends Activity {
                 tmp=File.createTempFile("archive-book-", ".tmp",getCacheDir());
                 InternetArchiveBooks.download(item,file,tmp,cancelImport::get);
                 ReaderCore.checkCancelled(cancelImport::get);
+                // The selected PDF link names the same licensed file that was indexed.
+                String source="PDF".equals(file.kind)?file.url().toExternalForm():item.url();
                 if("PDF".equals(file.kind)&&!ocr.isEmpty()){
-                    PdfCheckpoint job=PdfCheckpoint.stage(pdfRoot(),tmp,item.title,ocr,item.url(),cancelImport::get);
+                    PdfCheckpoint job=PdfCheckpoint.stage(pdfRoot(),tmp,item.title,ocr,source,cancelImport::get);
                     tmp.delete();tmp=null;completePdf(job,gen);return;
                 }
                 ReaderCore.Book parsed="PDF".equals(file.kind)?
                     PdfBook.read(this,tmp,item.title,ocr,(p,total)->ui(()->{if(!cancelImport.get())state.setText("Читаю PDF · страница "+p+" из "+total);}),cancelImport::get):
                     ReaderCore.epub(tmp,item.title);
-                ReaderCore.Book local=new ReaderCore.Book(item.title,parsed.format,item.url(),parsed.pieces,parsed.totalPages);
+                ReaderCore.Book local=new ReaderCore.Book(item.title,parsed.format,source,parsed.pieces,parsed.totalPages);
                 int coverage=locations(local).size();
                 String id=ReaderCore.digest(tmp);
                 boolean added=db.add(id,local,cancelImport::get);
@@ -1140,9 +1173,12 @@ public final class MainActivity extends Activity {
         Button open=button("Открыть фрагмент",false);box.addView(open);
         open.setOnClickListener(v->{
             AlertDialog.Builder dlg=new AlertDialog.Builder(this).setTitle(h.title).setMessage(h.location()+"\n\n"+h.body).setPositiveButton("Закрыть",null);
-            if(!h.source.isEmpty())dlg.setNeutralButton("Источник",(d,w)->{
-                try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(h.source)));}catch(ActivityNotFoundException ignored){}
-            });dlg.show();
+            if(!h.source.isEmpty()){
+                String pageSource="page".equals(h.type)?InternetArchiveBooks.pdfPageSource(h.source,h.number):"";
+                dlg.setNeutralButton(pageSource.isEmpty()?"Источник":"Страница PDF",
+                        (d,w)->openPublicLink(pageSource.isEmpty()?h.source:pageSource));
+            }
+            dlg.show();
         });
         LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=px(9);list.addView(box,lp);
     }

@@ -82,6 +82,7 @@ final class LibraryStore extends SQLiteOpenHelper {
     List<Hit> search(String q,String only){
         return readPlan(SearchQuery.build(q,only),40);
     }
+    List<Hit> phrase(String q,String bookId){return readPlan(SearchQuery.phrase(q,bookId),40);}
     List<Hit> related(String q,String only){return readPlan(SearchQuery.related(q,only),10);}
     private List<Hit> readPlan(SearchQuery plan,int limit){
         if(plan==null)return Collections.emptyList();

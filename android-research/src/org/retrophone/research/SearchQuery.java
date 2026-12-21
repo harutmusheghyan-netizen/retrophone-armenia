@@ -33,6 +33,15 @@ final class SearchQuery {
             scores+" AS concept_hits FROM passages p JOIN books b ON b.id=p.book_id"+where+
             ") WHERE concept_hits>0 ORDER BY concept_hits DESC,number,id LIMIT 120",args);
     }
+    /** No synonyms, word reordering or matches from another edition. */
+    static SearchQuery phrase(String q,String bookId){
+        if(q==null||q.length()>150||bookId==null||bookId.isEmpty())return null;
+        String folded=ReaderCore.folded(q);
+        if(folded.length()<3)return null;
+        return new SearchQuery("SELECT b.title,b.source,p.type,p.label,p.body,p.method,p.number,p.book_id "+
+                "FROM passages p JOIN books b ON b.id=p.book_id WHERE p.book_id=? AND instr(p.folded,?)>0 "+
+                "ORDER BY p.number,p.id LIMIT 400",Arrays.asList(bookId,folded));
+    }
     static SearchQuery build(String q,String only){
         List<String> terms=ReaderCore.terms(q,15);
         if(terms.isEmpty())return null;

@@ -130,6 +130,17 @@ final class InternetArchiveBooks {
         if("archive.org".equals(host))return path.startsWith("/download/");
         return host.matches("(?:ia|dn)[0-9]+(?:\\.(?:us|ca))?\\.archive\\.org")&&path.matches("/[0-9]+/items/[^/]+/[^/]+");
     }
+    static String pdfPageSource(String source,int page){
+        if(page<1||page>ReaderCore.MAX_PAGES||source==null||source.isEmpty())return "";
+        try{
+            URL url=new URL(source);
+            String path=url.toURI().getPath();
+            if(!"archive.org".equals(url.getHost())||!allowedFileUrl(url)
+                    ||!path.matches("(?i)/download/[a-z0-9][a-z0-9_.-]{0,149}/[a-z0-9][a-z0-9_. ()'-]{0,174}\\.pdf")
+                    ||path.contains(".."))return "";
+            return source+"#page="+page;
+        }catch(MalformedURLException|URISyntaxException e){return "";}
+    }
     static boolean exactFileUrl(URL u,Resource file){
         if(!allowedFileUrl(u))return false;
         try{

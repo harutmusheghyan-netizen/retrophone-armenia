@@ -18,10 +18,16 @@ final class GlobalSearch {
         Mode(String source,String kind){this.source=source;this.kind=kind;}
     }
     static final class Hit{
-        final String title,excerpt,url;final int rank;final WikisourceBooks.Work work;
+        final String title,excerpt,url;final int rank;final WikisourceBooks.Work work;final InternetArchiveBooks.Item archive;
         Hit(String title,String excerpt,String url,int rank){this(title,excerpt,url,rank,null);}
         Hit(String title,String excerpt,String url,int rank,WikisourceBooks.Work work){
-            this.title=clean(title,240);this.excerpt=clean(excerpt,305);this.url=url;this.rank=rank;this.work=work;
+            this(title,excerpt,url,rank,work,null);
+        }
+        static Hit archive(InternetArchiveBooks.Item edition,String note,int rank){
+            return new Hit(edition.title,note,edition.url(),rank,null,edition);
+        }
+        private Hit(String title,String excerpt,String url,int rank,WikisourceBooks.Work work,InternetArchiveBooks.Item archive){
+            this.title=clean(title,240);this.excerpt=clean(excerpt,305);this.url=url;this.rank=rank;this.work=work;this.archive=archive;
         }
     }
     interface Transport { JSONObject get(URL url)throws IOException,JSONException; }

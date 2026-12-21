@@ -16,7 +16,8 @@ public final class AdaptiveSearchCheck {
     }
     public static void main(String[] args)throws Exception{
         step("Найди книгу «Алиса в Стране чудес»",0,AdaptiveSearch.Source.TEXT,"Алиса в Стране чудес");
-        step("Նայիր գիրք «Անուշ»",1,AdaptiveSearch.Source.BOOK_CARD,"Անուշ");
+        step("Նայիր գիրք «Անուշ»",1,AdaptiveSearch.Source.ARCHIVE,"Անուշ");
+        step("ISBN 9780141439518",0,AdaptiveSearch.Source.BOOK_CARD,"9780141439518");
         step("Найди книгу «Архив»",0,AdaptiveSearch.Source.TEXT,"Архив");
         step("Find a scientific paper about deep residual learning",0,AdaptiveSearch.Source.PAPER,"deep residual learning");
         step("Найди научную статью о распознавании текста",0,AdaptiveSearch.Source.PAPER,"распознавании текста");

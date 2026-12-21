@@ -34,6 +34,7 @@ final class AdaptiveSearch {
     }
     interface Lookup { List<GlobalSearch.Hit> search(Step step)throws Exception; }
     private static final Pattern DOI=Pattern.compile("(?i)(?<![0-9])10\\.[0-9]{4,9}/[^\\s]+");
+    private static final Pattern ISBN=Pattern.compile("(?iu)^ISBN(?:-1[03])?\\s*[: ]\\s*([0-9Xx-]{10,18})$");
     private static final Pattern TITLE=Pattern.compile("«([^»]{1,200})»|\"([^\"\\n]{1,200})\"");
     private static final String SCI="doi|scientific\\s+(?:study|paper|article)|research\\s+(?:study|paper|article)|journal\\s+article|научн(?:ая|ую|ой|ые)\\s+стать[яиюе]|исследовани[ея]|գիտական\\s+հոդված(?:ը|ներ)?|հետազոտություն";
     private static final String OLD="archive|archival|scan|scans|manuscript|facsimile|архив|архиве|скан|сканы|рукопись|факсимиле|արխիվ|ձեռագիր|սկան";
@@ -66,8 +67,10 @@ final class AdaptiveSearch {
                     new Step(Source.ARCHIVE,ReaderCore.clip(title,180),exact));
         }
         if(has(BOOK,unquoted)||unquoted.trim().isEmpty()){
+            Matcher isbn=ISBN.matcher(q);
+            if(isbn.matches())return Collections.singletonList(new Step(Source.BOOK_CARD,isbn.group(1)));
             String title=subject(q,requestTerms+"|"+BOOK);
-            return steps(Source.TEXT,title,Source.BOOK_CARD,title);
+            return Arrays.asList(new Step(Source.TEXT,title),new Step(Source.ARCHIVE,ReaderCore.clip(title,180),quoted.reset().find()&&title.length()<=180));
         }
         String shorter=leading(q,requestTerms+"|"+ASK_QUESTION).replaceFirst("[?？՞]+$","").trim();
         return q.equals(shorter)||ReaderCore.terms(shorter,1).isEmpty()?
@@ -139,7 +142,11 @@ final class AdaptiveSearch {
                 if(result.status==BookCatalogs.Status.CANCELLED)throw new InterruptedException();
                 if(result.status==BookCatalogs.Status.UNAVAILABLE)throw new java.io.IOException("Источник не ответил.");
                 List<GlobalSearch.Hit> out=new ArrayList<>();
-                for(BookCatalogs.Hit h:result.hits)out.add(new GlobalSearch.Hit(h.title,h.note,h.url,out.size()));
+                for(BookCatalogs.Hit h:result.hits){
+                    if(h.item instanceof InternetArchiveBooks.Item)
+                        out.add(GlobalSearch.Hit.archive((InternetArchiveBooks.Item)h.item,h.note,out.size()));
+                    else out.add(new GlobalSearch.Hit(h.title,h.note,h.url,out.size()));
+                }
                 return out;
             default:throw new IllegalStateException("Unconfigured source");
         }
