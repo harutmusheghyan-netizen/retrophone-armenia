@@ -24,6 +24,19 @@ unzip -qo "$deps/pdfbox.aar" 'classes.jar' 'assets/*' -d "$stage"
 if test -d "$root/assets"; then cp -a "$root/assets/." "$stage/assets/"; fi
 python3 "$root/scripts/gutenberg_catalog.py" "$GUTENBERG_CATALOG" "$stage/assets/gutenberg-titles.tsv.gz"
 python3 "$root/scripts/armenian_manuscripts.py" "$ARMENIAN_MANUSCRIPTS_CSV" "$stage/assets/armenian-manuscripts.tsv"
+# The two source dictionaries are supplied as pinned build inputs, not downloaded by the app.
+if [[ -n "${WIKTIONARY_HY_TSV:-}${WIKTIONARY_RU_TSV:-}" ]]; then
+  : "${WIKTIONARY_HY_TSV:?}" "${WIKTIONARY_RU_TSV:?}"
+  printf '%s  %s\n' e80e32cbf0de2af6ba2b122fe42d64fc3f7cb122cef8817ebf5dffa9d191bd78 "$WIKTIONARY_HY_TSV" \
+    222c72389ffd253a3d84df46e9f1fa84f7b0a00e8ac0d1eba4ed49b5d1debe0a "$WIKTIONARY_RU_TSV" | sha256sum -c
+  python3 "$root/scripts/lexicon.py" "$WIKTIONARY_HY_TSV" "$stage/assets/lexicon-hy.tsv.gz" hy
+  python3 "$root/scripts/lexicon.py" "$WIKTIONARY_RU_TSV" "$stage/assets/lexicon-ru.tsv.gz" ru
+fi
+if grep -q 'versionName="0.1.19"' "$manifest"; then
+  test -s "$stage/assets/lexicon-hy.tsv.gz" && test -s "$stage/assets/lexicon-ru.tsv.gz" || {
+    echo "Provide WIKTIONARY_HY_TSV and WIKTIONARY_RU_TSV for 0.1.19" >&2; exit 1;
+  }
+fi
 unzip -p "$deps/tesseract.aar" classes.jar > "$stage/tess-api.jar"
 for lang in eng rus hye; do cp "$deps/$lang.traineddata" "$stage/assets/tessdata/"; done
 for abi in ${NATIVE_ABIS:-arm64-v8a armeabi-v7a}; do

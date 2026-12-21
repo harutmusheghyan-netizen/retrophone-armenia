@@ -33,6 +33,8 @@ public final class MainActivity extends Activity {
     private String cachedGutenbergText;
     private int viewGeneration;
     private String translationKey="";
+    // Accessed only on the reader worker.
+    private BookLexicon lexicon;
     private LibraryStore db;private LinearLayout list;private EditText query;private TextView state,filter,searchState;private Button add,search,books;
     private Button resumePdf;
     private AlertDialog incomingPdfDialog;
@@ -1212,6 +1214,8 @@ public final class MainActivity extends Activity {
         input.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_MULTI_LINE);
         input.setMaxLines(5);input.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(18_000)});
         form.addView(input);
+        Button dictionary=button("Словарь и правописание",false);form.addView(dictionary);
+        dictionary.setOnClickListener(v->showLexicon(input.getText().toString()));
         form.addView(label("Короткие фразы из словаря переводятся без интернета. Для произвольного текста можно отдельно подключить Google Cloud.",14,MUTED));
         AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Переводчик").setView(form)
                 .setNegativeButton("Отмена",null).setPositiveButton("Выбрать язык",null).create();
@@ -1249,18 +1253,82 @@ public final class MainActivity extends Activity {
                 int request=++generation[0];
                 String local=PageTranslation.offline(original,lang);
                 if(!local.isEmpty()){result.setText(lang.label+" · офлайн-словарь\n"+local);return;}
-                result.setText("Этой фразы нет в офлайн-словаре.");
-                if(translationKey.isEmpty())askTranslationKey();
-                else confirmTranslation(original,lang,result,generation,request);
+                String source=BookLexicon.language(BookLexicon.key(original));
+                if(original.length()<=64&&!source.isEmpty()&&!source.equals(lang.code)){
+                    result.setText("Проверяю офлайн-словарь…");
+                    reader.execute(()->{
+                        String found="";
+                        try{
+                            if(lexicon==null)lexicon=BookLexicon.load(name->getAssets().open(name));
+                            List<String> options=lexicon.lookup(original,lang);
+                            if(!options.isEmpty())found=("en".equals(source)||lang==PageTranslation.Language.ENGLISH?
+                                "Словарные значения":"Варианты через английский. Сверь с контекстом")+"\n• "+String.join("\n• ",options);
+                        }catch(IOException ignored){}
+                        final String answer=found;
+                        ui(()->{if(generation[0]!=request)return;
+                            if(!answer.isEmpty())result.setText(answer);
+                            else offerCloudTranslation(original,lang,result,generation,request);
+                        });
+                    });
+                }else offerCloudTranslation(original,lang,result,generation,request);
             });
         }
         Button settings=button("Подключить или отключить онлайн-перевод",false);
         settings.setOnClickListener(v->askTranslationKey());form.addView(settings);
+        Button dictionary=button("Словарь и правописание",false);form.addView(dictionary);
+        dictionary.setOnClickListener(v->showLexicon(parts.get(index[0])));
         form.addView(result);form.addView(text);render.run();
         AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Переводчик").setView(scroll)
                 .setPositiveButton("Закрыть",null).create();
         dialog.setOnDismissListener(v->generation[0]++);
         dialog.show();
+    }
+    private void offerCloudTranslation(String original,PageTranslation.Language lang,TextView result,int[] generation,int request){
+        result.setText("Офлайн-словарь не переводит этот текст.");
+        if(translationKey.isEmpty())askTranslationKey();
+        else confirmTranslation(original,lang,result,generation,request);
+    }
+    private void showLexicon(String initial){
+        LinearLayout form=column();form.setPadding(px(14),px(8),px(14),px(12));
+        ScrollView scroll=new ScrollView(this);scroll.addView(form);
+        EditText word=gallicaField(form,"Одно слово или короткий термин",initial.length()<=42?initial:"",64);
+        TextView result=label("",15,TEXT);result.setTextIsSelectable(true);
+        form.addView(label("Подсказки словаря не меняют исходный текст. Слово, которого нет в словаре, не обязательно ошибочно.",14,MUTED));
+        AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Офлайн-словарь").setView(scroll).setPositiveButton("Закрыть",null).create();
+        for(PageTranslation.Language lang:PageTranslation.Language.values()){
+            Button to=button(lang.label+" · значение",false);form.addView(to);
+            to.setOnClickListener(v->findLexicon(word,result,lang,dialog));
+        }
+        Button spelling=button("Подсказать написание",true);form.addView(spelling);
+        spelling.setOnClickListener(v->findLexicon(word,result,null,dialog));
+        form.addView(result);
+        browserButton(form,"Источник словаря и лицензия", "https://github.com/Vuizur/Wiktionary-Dictionaries");
+        dialog.show();
+    }
+    private void findLexicon(EditText field,TextView display,PageTranslation.Language lang,AlertDialog dialog){
+        final String input=field.getText().toString().trim();
+        final String source=BookLexicon.language(BookLexicon.key(input));
+        if(source.isEmpty()){field.setError("Введите слово или короткий термин на одном языке");return;}
+        display.setText("Ищу в словаре…");
+        reader.execute(()->{
+            String found;
+            try{
+                if(lexicon==null)lexicon=BookLexicon.load(name->getAssets().open(name));
+                if(lang==null){
+                    List<String> candidates=lexicon.suggest(input);
+                    found=lexicon.contains(input)?"Такое написание есть в словаре.":candidates.isEmpty()?
+                        "Словарь не знает это слово. Возможны имена, термины и словоформы.":
+                        "Возможные написания:\n• "+String.join("\n• ",candidates);
+                }else if(source.equals(lang.code))found="Выбери другой язык.";
+                else{
+                    List<String> senses=lexicon.lookup(input,lang);
+                    boolean pivot=!"en".equals(source)&&lang!=PageTranslation.Language.ENGLISH;
+                    found=senses.isEmpty()?"Подходящего значения в словаре нет.":
+                        (pivot?"Варианты через английский. Сверь с контекстом.":"Словарные значения:")+"\n• "+String.join("\n• ",senses);
+                }
+            }catch(Exception e){found="Не удалось открыть встроенный словарь.";}
+            final String answer=found;ui(()->{if(dialog.isShowing()&&input.equals(field.getText().toString().trim()))display.setText(answer);});
+        });
     }
     private void askTranslationKey(){
         EditText input=new EditText(this);

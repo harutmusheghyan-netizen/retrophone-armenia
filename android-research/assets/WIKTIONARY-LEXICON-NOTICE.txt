@@ -1,0 +1,10 @@
+Offline glossary data, not a sentence translator or a complete orthographic standard.
+Source contributors: English Wiktionary (https://en.wiktionary.org/) via
+Wiktextract / Kaikki and Vuizur's Wiktionary-Dictionaries:
+https://github.com/Vuizur/Wiktionary-Dictionaries
+Source files: Armenian-English Wiktionary dictionary.tsv (Git blob 59e2843a0de0443e3345ebcf6efb37b5281eb01e);
+Russian-English Wiktionary dictionary.tsv (Git blob 4d10416cd74f15e6f2f38dae4cca5dec6f6a255c).
+Edits: reduced to headwords and up to three short plain-English senses,
+with HTML/unsupported forms removed. The derived data are licensed under
+CC BY-SA 3.0 Unported: https://creativecommons.org/licenses/by-sa/3.0/
+For per-entry revision history, search the headword at https://en.wiktionary.org/.
