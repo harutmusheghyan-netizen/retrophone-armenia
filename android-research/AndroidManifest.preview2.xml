@@ -1,7 +1,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="org.retrophone.research.preview2"
-    android:versionCode="11"
-    android:versionName="0.1.10">
+    android:versionCode="12"
+    android:versionName="0.1.11">
     <uses-sdk android:minSdkVersion="29" android:targetSdkVersion="35"/>
     <uses-permission android:name="android.permission.INTERNET"/>
     <application android:allowBackup="false" android:extractNativeLibs="true" android:usesCleartextTraffic="false"

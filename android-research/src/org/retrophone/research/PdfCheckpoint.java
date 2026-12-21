@@ -28,7 +28,7 @@ final class PdfCheckpoint {
     static boolean exists(File root){return new File(root,ACTIVE).isDirectory();}
     private static boolean languageAllowed(String lang){return Arrays.asList("eng","rus","hye").contains(lang);}
     static synchronized PdfCheckpoint stage(File root,File selected,String title,String language,String source,BooleanSupplier stop)throws IOException{
-        if(!languageAllowed(language)||selected.length()<5||selected.length()>ReaderCore.MAX_FILE)throw new IOException("Некорректный PDF или язык OCR.");
+        if(!languageAllowed(language)||selected.length()<5||selected.length()>LocBooks.checkpointLimit(source))throw new IOException("Некорректный PDF или язык OCR.");
         try(InputStream in=new FileInputStream(selected)){if(!PdfIntake.header(in))throw new IOException("Это не PDF.");}
         if(exists(root))throw new Paused("Сначала продолжите предыдущий PDF или удалите его черновик.");
         ReaderCore.checkCancelled(stop);
@@ -40,7 +40,7 @@ final class PdfCheckpoint {
                 byte[] buffer=new byte[32768];int n;long total=0;
                 while((n=in.read(buffer))!=-1){
                     ReaderCore.checkCancelled(stop);total+=n;
-                    if(total>ReaderCore.MAX_FILE)throw new IOException("Размер PDF больше 25 МБ.");
+                    if(total>LocBooks.checkpointLimit(source))throw new IOException("PDF превышает лимит импорта.");
                     out.write(buffer,0,n);
                 }
                 out.getFD().sync();
@@ -59,7 +59,7 @@ final class PdfCheckpoint {
         try(DataInputStream in=new DataInputStream(new FileInputStream(new File(active,"job")))){
             int v=in.readInt();String title=in.readUTF(),lang=in.readUTF(),url=in.readUTF();
             File source=new File(active,"source.pdf");
-            if(v!=VERSION||!languageAllowed(lang)||source.length()<5||source.length()>ReaderCore.MAX_FILE)
+            if(v!=VERSION||!languageAllowed(lang)||source.length()<5||source.length()>LocBooks.checkpointLimit(url))
                 throw new IOException("Не удалось открыть сохранённый черновик PDF.");
             return new PdfCheckpoint(active,title,lang,ReaderCore.safeSource(url));
         }catch(FileNotFoundException|EOFException e){throw new IOException("Черновик PDF повреждён. Можно удалить только черновик.",e);}

@@ -386,6 +386,9 @@ public final class MainActivity extends Activity {
         Button archive=button("Internet Archive · открытые книги",false);
         archive.setOnClickListener(v->showInternetArchive(q));
         list.addView(archive);
+        Button loc=button("Библиотека Конгресса · армянская подборка",false);
+        loc.setOnClickListener(v->showLoc(q));
+        list.addView(loc);
         if(q.trim().isEmpty()){
             list.addView(label("Для поиска по одному источнику сначала введите запрос на главном экране.",15,MUTED));
             return;
@@ -428,6 +431,83 @@ public final class MainActivity extends Activity {
                 });
             }catch(Exception e){
                 ui(()->{if(gen==viewGeneration)message(mode.source+" не ответил. Попробуйте другой источник или браузер.");});
+            }
+        });
+    }
+    private void showLoc(String initial){
+        ++viewGeneration;cancelWeb();list.removeAllViews();message("Избранные армянские издания Библиотеки Конгресса");
+        EditText input=gallicaField(list,"Название или шифр издания",initial,180);
+        LinearLayout result=column();
+        Button go=button("Искать в подборке",true);list.addView(go);
+        go.setOnClickListener(v->{
+            InputMethodManager im=(InputMethodManager)getSystemService(INPUT_METHOD_SERVICE);
+            if(im!=null)im.hideSoftInputFromWindow(input.getWindowToken(),0);
+            drawLoc(result,input.getText().toString());
+        });
+        Button all=button("Показать все издания подборки",false);list.addView(all);
+        all.setOnClickListener(v->{input.setText("");drawLoc(result,"");});
+        list.addView(result);
+        browserButton(list,"Открыть всю коллекцию Armenian Rarities в браузере",LocBooks.FULL_CATALOG);
+        drawLoc(result,initial);
+    }
+    private void drawLoc(LinearLayout result,String q){
+        result.removeAllViews();
+        List<LocBooks.Item> cards=LocBooks.search(q);
+        result.addView(label(cards.isEmpty()?"В этой подборке совпадений нет. Полная коллекция доступна в браузере.":"Записей в подборке: "+cards.size(),14,MUTED));
+        for(LocBooks.Item i:cards){
+            LinearLayout card=sourceCard();
+            card.addView(label(i.title,16,TEXT));
+            card.addView(label(i.shortInfo,14,MUTED));
+            browserButton(card,"Открыть карточку Библиотеки Конгресса",i.catalog());
+            if(i.downloadable()){
+                if(!i.mirror.isEmpty())browserButton(card,"Права и источник PDF · Wikimedia Commons",i.mirror);
+                Button save=button("Скачать PDF · "+String.format(Locale.ROOT,"%.1f МБ",i.bytes/1_000_000.0),true);
+                card.addView(save);save.setOnClickListener(v->{
+                    if(busy){message("Дождитесь завершения текущего импорта.");return;}
+                    if(i.ocr&&PdfCheckpoint.exists(pdfRoot())){message("Сначала продолжите предыдущий PDF или удалите его черновик.");return;}
+                    new AlertDialog.Builder(this).setTitle(i.title)
+                        .setMessage("Источник PDF: "+i.delivery()+". "+(i.ocr?"Это исторический скан. Запустить армянский OCR после скачивания? Результат может содержать ошибки.":"Скачать и добавить в офлайн-библиотеку?"))
+                        .setNegativeButton("Отмена",null).setPositiveButton("Скачать",(d,w)->saveLoc(i,save)).show();
+                });
+            }
+            result.addView(card);
+        }
+    }
+    private void saveLoc(LocBooks.Item i,Button save){
+        if(busy)return;
+        if(i.ocr&&PdfCheckpoint.exists(pdfRoot())){message("Есть незавершённый PDF. Сначала продолжите его.");return;}
+        final int gen=viewGeneration;
+        save.setEnabled(false);cancelImport.set(false);cancel.setText(i.ocr?"Приостановить OCR":"Отменить добавление");
+        cancel.setEnabled(true);cancel.setVisibility(View.VISIBLE);
+        setBusy(true,"Скачиваю проверенный PDF…");
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        worker.execute(()->{
+            File tmp=null;
+            try{
+                tmp=File.createTempFile("loc-book-", ".tmp",getCacheDir());
+                LocBooks.download(i,tmp,cancelImport::get);
+                if(i.ocr){
+                    PdfCheckpoint job=PdfCheckpoint.stage(pdfRoot(),tmp,i.title,"hye",i.catalog(),cancelImport::get);
+                    tmp.delete();tmp=null;completePdf(job,gen);return;
+                }
+                ReaderCore.Book b=PdfBook.read(this,tmp,i.title,"",(p,n)->ui(()->{
+                    if(!cancelImport.get())state.setText("Читаю PDF · страница "+p+" из "+n);
+                }),cancelImport::get);
+                ReaderCore.Book indexed=new ReaderCore.Book(i.title,b.format,i.catalog(),b.pieces,b.totalPages);
+                int coverage=locations(indexed).size();
+                String id=ReaderCore.digest(tmp);
+                boolean added=db.add(id,indexed,cancelImport::get);
+                ui(()->{
+                    setBusy(false,added?"PDF сохранён. Страниц с текстом: "+coverage+" из "+indexed.totalPages+".":"Этот PDF уже в библиотеке.");
+                    if(gen==viewGeneration)addBookSearchButton(id,indexed.title);
+                });
+            }catch(Exception e){
+                if(i.ocr&&PdfCheckpoint.exists(pdfRoot())){showPdfError(e);return;}
+                String error=e instanceof IOException?ReaderCore.clip(e.getMessage(),200):"Не удалось разобрать PDF.";
+                ui(()->setBusy(false,error));
+            }finally{
+                if(tmp!=null)tmp.delete();
+                ui(()->{if(gen==viewGeneration)save.setEnabled(true);getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);});
             }
         });
     }

@@ -1,4 +1,4 @@
-# RetroPhone Research for Android · 0.1.10 Preview
+# RetroPhone Research for Android · 0.1.11 Preview
 Standalone native app. INTERNET permission for user-selected sources, no storage-wide permission, no live MCP integration.
 Minimum SDK 29, target SDK 35. The APK includes ARM64 and ARMv7, plus offline English, Russian and Armenian Tesseract models. New PDF scan OCR is local; original DjVu is not decoded by the app. A desktop JSON export preserves the original page and OCR flag. Local OCR does not resume after process death; the computer engine remains the option for that workflow.
 
@@ -130,3 +130,26 @@ restart from page 4, verify all pages and no duplicate OCR invocations.
 The host replay runs production PDF text and checkpoint code using OCR
 text generated separately with Tesseract and the bundled Armenian model;
 the Android renderer/JNI and on-device restart are separate tests.
+
+### 0.1.11: reviewed Library of Congress starter catalog
+
+**В интернете → Библиотека Конгресса · армянская подборка** offers a
+local selection of six reviewed records, not a live search of the
+entire institution. The full Armenian Rarities collection opens in
+a browser. Three records have exact downloadable PDFs:
+- The Book of Fridays, LoC item 2021666884. World Digital Library
+  facsimile, public-domain scan hosted as a Wikimedia Commons copy.
+- Armenian Liturgical Calendar, LoC item 2021666885. World Digital
+  Library facsimile, public-domain scan hosted as a Commons copy.
+- Armenia, Azerbaijan, and Georgia: country studies, LoC item 94045459.
+  Official Federal Research Division PDF from tile.loc.gov. See the
+  catalog's Rights & Access notes regarding some photographs.
+
+Every downloadable copy uses a fixed source URL, byte count and SHA-256
+and is fetched only on explicit confirmation. No off-site redirects
+or reader restrictions are bypassed. The three reviewed PDFs alone
+may use up to 35 MB; the existing ordinary file caps are unchanged.
+Search-card provenance is the Library of Congress item; where the
+file is a Commons mirror, the UI labels it and links to its rights
+page. Early Armenian print uses the existing resumable OCR, and output
+quality is not guaranteed on these originals.
