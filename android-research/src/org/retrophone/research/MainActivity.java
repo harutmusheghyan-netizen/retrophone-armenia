@@ -384,6 +384,9 @@ public final class MainActivity extends Activity {
         Button allBooks=button("Найти книгу в шести источниках",mode==null);
         allBooks.setOnClickListener(v->askCatalogs(q));
         list.addView(allBooks);
+        Button fromQuestion=button("Вопрос → цитата из инструкции",mode==null);
+        fromQuestion.setOnClickListener(v->askManual(q));
+        list.addView(fromQuestion);
         Button gallica=button("Книги и сканы · Gallica (BnF)",false);
         gallica.setOnClickListener(v->askGallica(q,"",""));
         list.addView(gallica);
@@ -440,6 +443,63 @@ public final class MainActivity extends Activity {
                 ui(()->{if(gen==viewGeneration)message(mode.source+" не ответил. Попробуйте другой источник или браузер.");});
             }
         });
+    }
+    private void askManual(String initial){
+        LinearLayout form=column();form.setPadding(px(20),0,px(20),0);
+        EditText input=gallicaField(form,"Например: как настроить GPRS на Nokia 6600?",initial,240);
+        if(input.getText().toString().trim().isEmpty())input.setText("Как настроить GPRS на Nokia 6600?");
+        form.addView(label("Пока доступны отдельные темы для Nokia 6600 и Nokia 6230. Вопрос остаётся на телефоне. Полную страницу руководства можно открыть по ссылке.",13,MUTED));
+        AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Найти цитату в инструкции").setView(form)
+            .setNegativeButton("Отмена",null).setPositiveButton("Найти цитату",null).create();
+        dialog.setOnShowListener(v->dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(w->{
+            String q=input.getText().toString().trim();
+            if(ReaderCore.terms(q,1).isEmpty()){input.setError("Введите вопрос");return;}
+            dialog.dismiss();runManual(q);
+        }));dialog.show();
+    }
+    private void runManual(String q){
+        final int gen=++viewGeneration;cancelWeb();list.removeAllViews();
+        list.addView(label(q,16,TEXT));
+        Button edit=button("Уточнить вопрос",true);list.addView(edit);edit.setOnClickListener(v->askManual(q));
+        ManualQuestions.Plan p=ManualQuestions.plan(q);
+        if(p.status!=ManualQuestions.Status.READY){
+            switch(p.status){
+                case AMBIGUOUS:message("Укажите одну модель и одну тему.");break;
+                case MODEL:message("Укажите точную модель: Nokia 6600 или Nokia 6230.");break;
+                case TOPIC:message("Уточните тему: интернет (GPRS), переадресация или заводские настройки.");break;
+                default:message("Для этой модели или темы проверенной инструкции в подборке нет.");break;
+            }
+            Button local=button("Искать в моей библиотеке",false);list.addView(local);
+            local.setOnClickListener(v->{only=null;filter.setText("Все книги · офлайн");query.setText(q);runSearch();});
+            RelatedTerms.Plan match=RelatedTerms.forQuery(q);
+            if(p.status==ManualQuestions.Status.UNSUPPORTED&&!match.model.isEmpty()&&!match.keys.isEmpty()){
+                reader.execute(()->{
+                    try{
+                        List<LibraryStore.Hit> matches=db.related(q,null);
+                        ui(()->{
+                            if(gen!=viewGeneration||matches.isEmpty())return;
+                            message("Нашёл связанные фрагменты в вашей локальной библиотеке.");
+                            for(int j=0;j<Math.min(3,matches.size());j++){
+                                LibraryStore.Hit h=matches.get(j);String phrase="";
+                                for(String term:match.keys)if(ReaderCore.folded(h.body).contains(term)){phrase=term.trim();break;}
+                                showHit(h,phrase);
+                            }
+                        });
+                    }catch(Exception ignored){}
+                });
+            }
+            return;
+        }
+        ManualQuestions.Evidence a=p.evidence();
+        message("Найден ответ в проверенной подборке инструкций.");
+        LinearLayout card=sourceCard();
+        card.addView(label(p.topic.label,16,GOLD));
+        card.addView(label(a.summary,16,TEXT));
+        card.addView(label("Цитата: «"+a.quote+"»",15,TEXT));
+        card.addView(label(p.manual.title()+" · страница "+a.page+" · "+a.section,13,MUTED));
+        browserButton(card,"Открыть страницу источника",a.url);
+        appendSourceCard(card);
+        list.addView(label("Инструкция не подтверждает наличие этой услуги у вашего оператора.",13,MUTED));
     }
     private void askCatalogs(String original){
         LinearLayout form=column();form.setPadding(px(20),0,px(20),0);

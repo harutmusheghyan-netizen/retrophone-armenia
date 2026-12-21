@@ -1,4 +1,4 @@
-# RetroPhone Research for Android · 0.1.12 Preview
+# RetroPhone Research for Android · 0.1.13 Preview
 Standalone native app. INTERNET permission for user-selected sources, no storage-wide permission, no live MCP integration.
 Minimum SDK 29, target SDK 35. The APK includes ARM64 and ARMv7, plus offline English, Russian and Armenian Tesseract models. New PDF scan OCR is local; original DjVu is not decoded by the app. A desktop JSON export preserves the original page and OCR flag. Local OCR does not resume after process death; the computer engine remains the option for that workflow.
 
@@ -168,3 +168,21 @@ action opens a source, checks available files, or opens phrase search.
 No file is fetched as part of catalog search, and existing downloadable
 edition and access checks are unchanged. Separate phrase-search and
 individual-source screens remain available.
+
+### 0.1.13: pilot question-to-citation mode (stage 1)
+
+Use **В интернете → Вопрос → цитата из инструкции**. The mode works
+offline against five short reviewed excerpts from public manufacturer
+guide pages: GPRS and call forwarding on Nokia 6600; GPRS modem
+settings, call forwarding and settings reset on Nokia 6230. Russian,
+English and selected Armenian query terms route to explicit model and
+topic. An edition-specific guide page accompanies the answer. Model
+suffixes such as 6230i are not stripped; multiple models/topics, or
+unsupported topics, do not silently produce a different answer. For an
+unsupported model with a known technical topic, already imported books
+can supply related passages restricted to that exact model.
+
+Only the short reviewed extracts and explanations ship in the APK.
+Full manuals are not bundled, fetched, or decrypted by this mode.
+The guide page opens on an explicit tap. This is not a general web
+research assistant; no claims are made about current network availability.
