@@ -15,7 +15,7 @@ PY
 cd "$root"
 java -jar "$ECJ_JAR" -source 1.8 -target 1.8 -proc:none -nowarn -classpath "$dir/android-compile.jar" -d "$dir/classes" \
   src/org/retrophone/research/{ReaderCore,SearchQuery,RelatedTerms,LibraryStore,LibraryTransfer,TransferSelfCheck}.java \
-  diagnostic/TransferDiagnosticActivity.java
+  diagnostic/{TransferDiagnosticActivity,ArchiveInspection}.java
 find "$dir/classes" -name '*.class' -print0 | xargs -0 "$BUILD_TOOLS/d8" --release --min-api 29 --lib "$ANDROID_JAR" --output "$dir/dex"
 "$BUILD_TOOLS/aapt2" link --manifest diagnostic/AndroidManifest.xml -I "$ANDROID_JAR" -o "$dir/base.apk"
 (cd "$dir/dex"; zip -q "$dir/base.apk" classes*.dex)
