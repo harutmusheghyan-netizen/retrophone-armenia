@@ -31,6 +31,7 @@ public final class MainActivity extends Activity {
     private String cachedGutenbergText;
     private int viewGeneration;
     private LibraryStore db;private LinearLayout list;private EditText query;private TextView state,filter,searchState;private Button add,search,books;
+    private Button resumePdf;
     private AlertDialog incomingPdfDialog;
     private Intent initialPdfIntent;
     private boolean initializing=true;
@@ -66,6 +67,9 @@ public final class MainActivity extends Activity {
         controls.addView(internet,new LinearLayout.LayoutParams(px(100),px(49)));root.addView(controls);
         searchState=label("",14,TEXT);searchState.setPadding(0,px(4),0,px(4));searchState.setVisibility(View.GONE);root.addView(searchState);
         root.addView(toolbar);
+        resumePdf=button("Продолжить OCR",true);resumePdf.setVisibility(View.GONE);
+        root.addView(resumePdf,new LinearLayout.LayoutParams(-1,px(46)));
+        resumePdf.setOnClickListener(v->pdfMenu());
         state=label("Запуск…",14,MUTED);state.setPadding(0,px(3),0,px(4));root.addView(state);
         cancel=button("Отменить добавление",false);cancel.setVisibility(View.GONE);root.addView(cancel,new LinearLayout.LayoutParams(-1,px(48)));
         cancel.setOnClickListener(v->{cancelImport.set(true);cancel.setEnabled(false);state.setText("Останавливаю после текущей страницы…");});
@@ -81,6 +85,7 @@ public final class MainActivity extends Activity {
         setBusy(true,"Подготовка библиотеки…");
         worker.execute(()->{
             try{
+                PdfCheckpoint.cleanupOrphans(pdfRoot());
                 if(!getPreferences(MODE_PRIVATE).getBoolean("demoPrepared",false)){db.add(LibraryStore.SAMPLE_ID,LibraryStore.sample());getPreferences(MODE_PRIVATE).edit().putBoolean("demoPrepared",true).apply();}
                 ui(()->{setBusy(false,"Пример «Алиса» доступен. Можно искать или добавить файл.");if(viewGeneration==0)showIntro();initializing=false;Intent incoming=initialPdfIntent;initialPdfIntent=null;offerPdf(incoming);});
             }catch(Exception e){ui(()->{initializing=false;initialPdfIntent=null;setBusy(false,"Не удалось открыть библиотеку.");});}
@@ -131,7 +136,75 @@ public final class MainActivity extends Activity {
         b.setBackgroundTintList(ColorStateList.valueOf(primary?GOLD:CARD));return b;
     }
     private void ui(Runnable r){runOnUiThread(()->{if(!isFinishing()&&!isDestroyed())r.run();});}
-    private void setBusy(boolean value,String message){busy=value;add.setEnabled(!value);books.setEnabled(!value);if(!value)cancel.setVisibility(View.GONE);state.setText(message);}
+    private void setBusy(boolean value,String message){busy=value;add.setEnabled(!value);books.setEnabled(!value);if(!value)cancel.setVisibility(View.GONE);state.setText(message);refreshPdfButton();}
+    private File pdfRoot(){return new File(getFilesDir(),PdfCheckpoint.ROOT);}
+    private void refreshPdfButton(){
+        if(resumePdf!=null)resumePdf.setVisibility(!busy&&PdfCheckpoint.exists(pdfRoot())?View.VISIBLE:View.GONE);
+    }
+    private void pdfMenu(){
+        if(busy)return;
+        new AlertDialog.Builder(this).setTitle("Незавершённое распознавание PDF")
+            .setMessage("Распознанные страницы сохранены на телефоне. Продолжить с первой необработанной страницы?")
+            .setNegativeButton("Закрыть",null)
+            .setNeutralButton("Удалить черновик",(d,w)->discardPdf())
+            .setPositiveButton("Продолжить",(d,w)->resumeSavedPdf()).show();
+    }
+    private void discardPdf(){
+        new AlertDialog.Builder(this).setTitle("Удалить черновик PDF?")
+            .setMessage("Будут удалены только временная копия PDF и прогресс этого импорта. Библиотека не изменится.")
+            .setNegativeButton("Отмена",null).setPositiveButton("Удалить",(d,w)->{
+                if(busy)return;setBusy(true,"Удаляю черновик…");
+                worker.execute(()->{
+                    try{PdfCheckpoint.remove(pdfRoot());ui(()->setBusy(false,"Черновик удалён. Библиотека не изменилась."));}
+                    catch(IOException e){ui(()->setBusy(false,"Не удалось удалить черновик."));}
+                });
+            }).show();
+    }
+    private void resumeSavedPdf(){
+        if(busy)return;
+        int gen=++viewGeneration;cancelWeb();message("");list.removeAllViews();
+        cancelImport.set(false);cancel.setText("Приостановить OCR");
+        cancel.setEnabled(true);cancel.setVisibility(View.VISIBLE);
+        setBusy(true,"Открываю сохранённый прогресс PDF…");
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        worker.execute(()->{
+            try{
+                PdfCheckpoint job=PdfCheckpoint.open(pdfRoot());
+                if(job==null)throw new IOException("Нет незавершённого PDF.");
+                completePdf(job,gen);
+            }catch(Exception e){showPdfError(e);}
+            finally{ui(()->getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON));}
+        });
+    }
+    private void completePdf(PdfCheckpoint job,int gen)throws Exception{
+        ReaderCore.Book b=PdfBook.resume(this,job,(p,total)->ui(()->{
+            if(!cancelImport.get())state.setText("Страница "+p+" из "+total+" · OCR сохраняется по страницам");
+        }),cancelImport::get);
+        String id=ReaderCore.digest(job.pdf);
+        boolean inserted=db.add(id,b,cancelImport::get);
+        try{PdfCheckpoint.remove(pdfRoot());}
+        catch(IOException ignored){} // A retry uses the same PDF digest and will not duplicate the book.
+        int pages=locations(b).size();
+        ui(()->{
+            setBusy(false,inserted?"PDF сохранён. Страниц с текстом: "+pages+" из "+b.totalPages+".":"Этот PDF уже в библиотеке.");
+            if(gen==viewGeneration){
+                freshlyImported();
+                addBookSearchButton(id,b.title);
+            }
+        });
+    }
+    private void showPdfError(Exception e){
+        String detail=e instanceof IOException?ReaderCore.clip(e.getMessage(),180):"Не удалось распознать PDF.";
+        if(PdfCheckpoint.exists(pdfRoot())){
+            int done=0;
+            try{PdfCheckpoint job=PdfCheckpoint.open(pdfRoot());if(job!=null)done=job.doneCount();}catch(IOException ignored){}
+            if(cancelImport.get()||e instanceof PdfCheckpoint.Paused)
+                detail="OCR приостановлено. Сохранено страниц: "+done+". Нажмите «Продолжить OCR».";
+            else detail+=" Черновик сохранён.";
+        }
+        final String status=detail;
+        ui(()->setBusy(false,status));
+    }
     private void chooseMode(){
         String[] modes={"Обычный файл / PDF с текстом","PDF-скан: русский","PDF-скан: հայերեն","PDF-скан: English"};
         String[] langs={"","rus","hye","eng"};
@@ -155,7 +228,8 @@ public final class MainActivity extends Activity {
     private void importOne(Uri uri,String ocr,boolean receivedPdf){
         if(busy)return;
         final int importView=++viewGeneration;cancelWeb();message("");
-        cancelImport.set(false);cancel.setEnabled(true);cancel.setVisibility(View.VISIBLE);
+        if(!ocr.isEmpty()&&PdfCheckpoint.exists(pdfRoot())){message("Сначала продолжите сохранённый PDF или удалите его черновик.");return;}
+        cancelImport.set(false);cancel.setText(ocr.isEmpty()?"Отменить добавление":"Приостановить OCR");cancel.setEnabled(true);cancel.setVisibility(View.VISIBLE);
         list.removeAllViews();setBusy(true,ocr.isEmpty()?"Читаю книгу на телефоне…":"Распознаю PDF. Оставьте приложение открытым.");
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         worker.execute(()->{
@@ -169,6 +243,10 @@ public final class MainActivity extends Activity {
                     byte[] b=new byte[32768];int n,size=0;
                     while((n=in.read(b))!=-1){ReaderCore.checkCancelled(cancelImport::get);size+=n;if(size>ReaderCore.MAX_FILE)throw new IOException("Размер файла больше 25 МБ.");out.write(b,0,n);}
                     if(size==0)throw new IOException("Выбран пустой файл.");
+                }
+                if("pdf".equals(type)&&!ocr.isEmpty()){
+                    PdfCheckpoint job=PdfCheckpoint.stage(pdfRoot(),f,filename,ocr,"",cancelImport::get);
+                    f.delete();f=null;completePdf(job,importView);return;
                 }
                 ReaderCore.Book b;
                 switch(type){
@@ -190,6 +268,7 @@ public final class MainActivity extends Activity {
                     addBookSearchButton(bookId,b.title);
                 });
             }catch(Exception e){
+                if(!ocr.isEmpty()&&PdfCheckpoint.exists(pdfRoot())){showPdfError(e);return;}
                 String detail=e instanceof SecurityException?"Приложение-источник не дало доступ к файлу. Скачайте PDF и выберите его через «Добавить книгу».":
                     e instanceof IOException?ReaderCore.clip(e.getMessage(),220):"Не удалось разобрать файл. Проверьте формат или выберите другой экземпляр.";
                 ui(()->setBusy(false,detail));
@@ -421,7 +500,8 @@ public final class MainActivity extends Activity {
     private void saveInternetArchive(InternetArchiveBooks.Item item,InternetArchiveBooks.Resource file,String ocr,Button save){
         if(busy)return;
         final int gen=viewGeneration;
-        save.setEnabled(false);cancelImport.set(false);cancel.setEnabled(true);cancel.setVisibility(View.VISIBLE);
+        if(!ocr.isEmpty()&&PdfCheckpoint.exists(pdfRoot())){message("Сначала продолжите сохранённый PDF или удалите его черновик.");return;}
+        save.setEnabled(false);cancelImport.set(false);cancel.setText(ocr.isEmpty()?"Отменить добавление":"Приостановить OCR");cancel.setEnabled(true);cancel.setVisibility(View.VISIBLE);
         setBusy(true,"Проверяю файл и загружаю из Internet Archive…");
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         worker.execute(()->{
@@ -430,6 +510,10 @@ public final class MainActivity extends Activity {
                 tmp=File.createTempFile("archive-book-", ".tmp",getCacheDir());
                 InternetArchiveBooks.download(item,file,tmp,cancelImport::get);
                 ReaderCore.checkCancelled(cancelImport::get);
+                if("PDF".equals(file.kind)&&!ocr.isEmpty()){
+                    PdfCheckpoint job=PdfCheckpoint.stage(pdfRoot(),tmp,item.title,ocr,item.url(),cancelImport::get);
+                    tmp.delete();tmp=null;completePdf(job,gen);return;
+                }
                 ReaderCore.Book parsed="PDF".equals(file.kind)?
                     PdfBook.read(this,tmp,item.title,ocr,(p,total)->ui(()->{if(!cancelImport.get())state.setText("Читаю PDF · страница "+p+" из "+total);}),cancelImport::get):
                     ReaderCore.epub(tmp,item.title);
@@ -442,6 +526,7 @@ public final class MainActivity extends Activity {
                     if(gen==viewGeneration)addBookSearchButton(id,local.title);
                 });
             }catch(Exception e){
+                if(!ocr.isEmpty()&&PdfCheckpoint.exists(pdfRoot())){showPdfError(e);return;}
                 String error=e instanceof IOException?ReaderCore.clip(e.getMessage(),200):"Не удалось прочитать файл.";
                 ui(()->setBusy(false,error));
             }finally{
@@ -815,5 +900,5 @@ public final class MainActivity extends Activity {
             "Интернет не нужен. Для PDF-скана при добавлении выберите язык OCR. DjVu и результаты полного распознавания с компьютера добавляются через JSON. Кнопка «В интернете» ищет в открытых источниках. Для Gutenberg телефон загружает выбранный текст и ищет в нём на устройстве. Файлы до 25 МБ.")
             .setPositiveButton("Понятно",null).show();
     }
-    @Override protected void onDestroy(){cancelWeb();unified.shutdownNow();network.shutdownNow();reader.shutdown();worker.shutdown();super.onDestroy();}
+    @Override protected void onDestroy(){cancelImport.set(true);cancelWeb();unified.shutdownNow();network.shutdownNow();reader.shutdown();worker.shutdown();super.onDestroy();}
 }

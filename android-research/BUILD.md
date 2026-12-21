@@ -1,4 +1,4 @@
-# RetroPhone Research for Android · 0.1.9 Preview
+# RetroPhone Research for Android · 0.1.10 Preview
 Standalone native app. INTERNET permission for user-selected sources, no storage-wide permission, no live MCP integration.
 Minimum SDK 29, target SDK 35. The APK includes ARM64 and ARMv7, plus offline English, Russian and Armenian Tesseract models. New PDF scan OCR is local; original DjVu is not decoded by the app. A desktop JSON export preserves the original page and OCR flag. Local OCR does not resume after process death; the computer engine remains the option for that workflow.
 
@@ -104,3 +104,29 @@ loans, DRM, download pages, cached credentials, or a back door for files
 that are not publicly offered. The user can then search within that
 specific edition offline. File size, page count and OCR limits remain
 unchanged.
+
+### 0.1.10: resumable OCR for Android PDF import
+
+For PDFs imported with an explicit OCR language (including from Internet
+Archive), the app copies the input to private storage and saves each
+completed page atomically, including blank pages and the OCR language
+marker. Use **Приостановить OCR** to stop after the current page, or close
+the app and tap **Продолжить OCR** after reopening. A process interruption
+while copying the PDF can require choosing it again; once an OCR draft is
+created, no second download or URI grant is needed. Only one draft can be
+active. The app queries no remote OCR service.
+
+Each batch reads at most 200 new scanned pages. The existing caps of 25 MB
+per PDF, 2,000 PDF pages and two million extracted characters remain. No
+partially processed book enters the library unless it was already
+imported by the previous version. The final index is published as one
+transaction. If the app stops immediately after database commit, retrying
+uses the same file digest and does not create a second book. The menu can
+discard only the unfinished draft, never the selected original or a
+library book.
+
+Host check: process exit just before page 4 of a 24-page raster PDF,
+restart from page 4, verify all pages and no duplicate OCR invocations.
+The host replay runs production PDF text and checkpoint code using OCR
+text generated separately with Tesseract and the bundled Armenian model;
+the Android renderer/JNI and on-device restart are separate tests.
