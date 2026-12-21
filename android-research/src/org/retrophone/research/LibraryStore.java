@@ -21,7 +21,8 @@ final class LibraryStore extends SQLiteOpenHelper {
         Hit(Cursor c){title=c.getString(0);source=c.getString(1);type=c.getString(2);label=c.getString(3);body=c.getString(4);method=c.getString(5);number=c.getInt(6);bookId=c.getString(7);}
         String location(){return (type.equals("page")?"Страница ":"Раздел ")+number+(label.isEmpty()?"":" · "+label);}
     }
-    LibraryStore(Context c){super(c.getApplicationContext(),"books.db",null,2);}
+    LibraryStore(Context c){this(c,"books.db");}
+    LibraryStore(Context c,String database){super(c.getApplicationContext(),database,null,2);}
     @Override public void onConfigure(SQLiteDatabase db){db.setForeignKeyConstraintsEnabled(true);}
     @Override public void onCreate(SQLiteDatabase db){
         db.execSQL("CREATE TABLE books(id TEXT PRIMARY KEY,title TEXT NOT NULL,format TEXT NOT NULL,source TEXT NOT NULL,sections INTEGER NOT NULL,pages INTEGER NOT NULL)");

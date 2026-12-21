@@ -1117,12 +1117,33 @@ public final class MainActivity extends Activity {
         choices.addView(label("Архив содержит индексированный текст, страницы, ссылки и закладки. Исходные файлы и незаконченный OCR не включены. Архив не зашифрован: храните его в личном месте.",14,MUTED));
         Button export=button("Сохранить резервную копию",true);
         Button restore=button("Восстановить книги и закладки",false);
-        choices.addView(export);choices.addView(restore);
+        Button check=button("Проверить перенос на тестовых книгах",false);
+        choices.addView(export);choices.addView(restore);choices.addView(check);
         AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Перенос библиотеки")
             .setView(choices).setNegativeButton("Закрыть",null).create();
         export.setOnClickListener(v->{dialog.dismiss();chooseTransfer(true);});
         restore.setOnClickListener(v->{dialog.dismiss();chooseTransfer(false);});
+        check.setOnClickListener(v->{dialog.dismiss();checkTransfer();});
         dialog.show();
+    }
+    private void checkTransfer(){
+        if(busy)return;
+        cancelImport.set(false);cancel.setText("Отменить");cancel.setEnabled(true);cancel.setVisibility(View.VISIBLE);
+        setBusy(true,"Проверяю перенос на отдельных тестовых книгах…");
+        worker.execute(()->{
+            try{
+                List<String> passed=TransferSelfCheck.run(this,cancelImport::get);
+                ui(()->{
+                    setBusy(false,"Самопроверка переноса прошла.");
+                    new AlertDialog.Builder(this).setTitle("Самопроверка: "+passed.size()+" из 4")
+                        .setMessage(String.join("\n\n",passed)+"\n\nЛичная библиотека не открывалась. Выбор файла Android проверяется отдельно.")
+                        .setPositiveButton("Закрыть",null).show();
+                });
+            }catch(Exception e){
+                String desc=e instanceof IOException&&e.getMessage()!=null?ReaderCore.clip(e.getMessage(),120):"Ошибка тестовой базы.";
+                ui(()->setBusy(false,"Самопроверка остановилась: "+desc));
+            }
+        });
     }
     private void chooseTransfer(boolean export){
         Intent i=new Intent(export?Intent.ACTION_CREATE_DOCUMENT:Intent.ACTION_OPEN_DOCUMENT);
