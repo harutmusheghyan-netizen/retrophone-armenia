@@ -1,4 +1,4 @@
-import { translateText } from './engine.mjs';
+import { translateText,needsModel } from './engine.mjs';
 import { dictionaryText } from './lexicon.mjs';
 import { MAX_LENGTH } from './document.mjs';
 import { initialText,guessLanguage } from './initial.mjs';
@@ -16,11 +16,16 @@ async function run(fn,model){
  try{
    if(model){
       if(el('input').value.length>MAX_LENGTH)throw Error('Раздели текст: предел 16 000 символов. Исходник сохранён полностью.');
-      const r=await fetch('/models-ready',{cache:'no-store'});
-      if(!(await r.json()).ready)throw Error('Сначала добавь оба файла модели на устройстве.');
-      const result=await fn(el('input').value,el('from').value,el('to').value,show,cancel.signal);
+      const input=el('input').value,from=el('from').value,to=el('to').value;
+      if(needsModel(input,from,to)){
+         const r=await fetch('/models-ready',{cache:'no-store'});
+         if(!(await r.json()).ready)throw Error('Сначала добавь оба файла модели на устройстве.');
+      }
+      const result=await fn(input,from,to,show,cancel.signal);
       el('output').value=result.text;
-      show(result.stopped?'Остановлено · переведено '+result.done+' из '+result.total+' частей.':'Готово · '+result.done+' частей, перевод выполнен на устройстве.');
+      show(result.stopped?'Остановлено · переведено '+result.done+' из '+result.total+' частей.':
+         result.reviewed>0&&result.reviewed===result.done?'Готово · проверенные фразы, без загрузки модели.':
+         'Готово · обработано частей: '+result.done+'. Перевод выполнен на устройстве.');
    }else{
       el('output').value=await fn(el('input').value,el('from').value,el('to').value);
       show('Готово · локальный словарь.');

@@ -59,7 +59,7 @@ if grep -q 'org.retrophone.translate.offline.TranslatorActivity' "$manifest"; th
   o="$OFFLINE_TRANSLATOR_ROOT"
   extra_java+=("$o/android/TranslatorActivity.java")
   mkdir -p "$stage/assets/web/models/nllb" "$stage/assets/web/lexicon"
-  cp "$o/web/"{index.html,style.css,app.mjs,engine.mjs,document.mjs,model-run.mjs,lexicon.mjs,initial.mjs} "$stage/assets/web/"
+  cp "$o/web/"{index.html,style.css,app.mjs,engine.mjs,document.mjs,model-run.mjs,phrases.mjs,lexicon.mjs,initial.mjs} "$stage/assets/web/"
   cp -R "$o/web/runtime" "$stage/assets/web/"
   cp "$o/web/models/nllb/"*.json "$stage/assets/web/models/nllb/"
   cp "$o/web/lexicon/"*.tsv.gz "$stage/assets/web/lexicon/"
