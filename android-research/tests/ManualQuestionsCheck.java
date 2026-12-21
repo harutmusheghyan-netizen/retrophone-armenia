@@ -16,6 +16,14 @@ public final class ManualQuestionsCheck{
         verify("How do I set up GPRS on Nokia 6230?","6230",106,"access point name");
         verify("Сброс настроек Nokia 6230","6230",100,"restore factory settings");
         verify("Ինչպես կարգավորել ինտերնետը Նոկիա 6600","6600",109,"access points");
+        verify("Как поставить будильник на Nokia 6600?","6600",88,"set alarm");
+        verify("How to set alarm on Nokia 6230?","6230",125,"alarm time");
+        verify("Ինչպե՞ս դնել զարթուցիչը Նոկիա 6230","6230",125,"alarm time");
+        ok(ManualQuestions.plan("Будильник Nokia 6600").evidence().locator().contains("лист PDF 101"),"Printed vs physical page");
+        ok(ManualQuestions.plan("Будильник Nokia 6600 slide").evidence()==null,"Separate model suffix");
+        ok(ManualQuestions.plan("Будильник Nokia 6230-i").evidence()==null,"Hyphenated variant");
+        ok(ManualQuestions.plan("Будильник Nokia 6600 и 6230").evidence()==null,"Second model without repeated brand");
+        ok(ManualQuestions.plan("Почему будильник Nokia 6600 не работает?").evidence()==null,"Setup does not answer troubleshooting");
         ok(ManualQuestions.plan("GPRS на Nokia 6230i").status==ManualQuestions.Status.UNSUPPORTED,"6230i is a different model");
         ok(ManualQuestions.plan("GPRS на Nokia 6600 или Nokia 6230").status==ManualQuestions.Status.AMBIGUOUS,"Do not mix models");
         ok(ManualQuestions.plan("Factory reset Nokia 6600").evidence()==null,"No unverified topic");
