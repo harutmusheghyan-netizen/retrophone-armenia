@@ -120,6 +120,26 @@ final class GutenbergBooks {
         String out=s.substring(a.end(),z.start()).trim();
         return out.isEmpty()?null:out;
     }
+    static String offlineId(Book b){return "gutenberg-v1-"+b.id;}
+    static ReaderCore.Book forOffline(Book b,String text)throws IOException{
+        if(text.isEmpty()||text.length()>ReaderCore.MAX_TEXT)throw new Unavailable("Текст превышает лимит офлайн-библиотеки.");
+        List<ReaderCore.Piece> pieces=new ArrayList<>();
+        for(int left=0;left<text.length();){
+            int right=Math.min(left+2900,text.length());
+            if(right<text.length()){
+                int paragraph=text.lastIndexOf("\n\n",right);
+                if(paragraph>left+1450)right=paragraph+2;
+                else{
+                    int space=text.lastIndexOf(' ',right);
+                    if(space>left+1450)right=space+1;
+                }
+                if(right<text.length()&&Character.isLowSurrogate(text.charAt(right)))right--;
+            }
+            pieces.add(new ReaderCore.Piece(pieces.size()+1,"section","Текст Gutenberg №"+b.id,text.substring(left,right),""));
+            left=right;
+        }
+        return new ReaderCore.Book(b.title+" · Gutenberg №"+b.id,"Gutenberg TXT",b.url(),pieces,0);
+    }
     static List<Passage> search(String text,String phrase)throws IOException{
         String needle=ReaderCore.folded(phrase);
         if(needle.trim().isEmpty())return Collections.emptyList();

@@ -1,4 +1,4 @@
-# RetroPhone Research for Android · 0.1.4 Preview
+# RetroPhone Research for Android · 0.1.5 Preview
 Standalone native app. INTERNET permission for user-selected sources, no storage-wide permission, no live MCP integration.
 Minimum SDK 29, target SDK 35. The APK includes ARM64 and ARMv7, plus offline English, Russian and Armenian Tesseract models. New PDF scan OCR is local; original DjVu is not decoded by the app. A desktop JSON export preserves the original page and OCR flag. Local OCR does not resume after process death; the computer engine remains the option for that workflow.
 
@@ -25,3 +25,11 @@ Download the [official CSV snapshot](https://www.gutenberg.org/cache/epub/feeds/
 Internet search now opens a source chooser without sending a query. In Project Gutenberg, title and author are searched on the device. The app requests only the selected ebook ID's machine-readable rights record and, when explicitly marked public domain in the USA, its open UTF-8 TXT from one of the [listed mirrors](https://www.gutenberg.org/dirs/MIRRORS.ALL). Books over 5 MB, unknown rights, unpublished TXT, and unsupported encodings are not treated as fully searched. The app excludes the Gutenberg boilerplate and rejects incomplete files. No local file, title query, or phrase is sent by this mode. One text is kept in memory only. Search shows up to 10 matching paragraphs and a link to the exact ebook ID. This TXT version cannot be cited by print page. Availability and rights may differ by country; see [Project Gutenberg terms](https://www.gutenberg.org/policy/terms_of_use.html).
 
 Tested on the host with live requests for Alice (ebook 11) and Pride and Prejudice (ebook 1342), title/author ranking, exact phrase across a wrapped line, wrong-ID and restricted rights, missing rights, incomplete text, boilerplate removal, and mirror fallback. Physical Android verification is separate. Use AndroidManifest.preview2.xml and the same Preview certificate to upgrade 0.1.2 or 0.1.3 without erasing its library.
+
+### 0.1.5: title + phrase across two libraries
+
+Use **В интернете → Книга + фраза · искать сразу в двух библиотеках**. Project Gutenberg and Wikisource run independently and check up to two title candidates per provider. The results distinguish excerpts, a tested edition without a match, an unchecked text, a missing catalog result, and a source failure. Wikisource receives the typed title and phrase and links to a specific revision when it produces a quote. Gutenberg gets only ebook IDs, not either query string. This does not check every edition or every section of every work. Existing individual searches remain available.
+
+Gutenberg cards can save an eligible full text to the device using the current private SQLite library; the same ebook ID does not add a second copy. Saving uses the same public-domain/complete UTF-8 safeguards as reading, obeys the two-million-character local text cap, and retains the ebook source. The plain text has no print page numbers. The app does not offer general offline download of Wikisource or third-party catalogs.
+
+The optional offline **По близким техническим терминам** section uses a small multilingual vocabulary (data connections, call forwarding, reset, and battery), not a general semantic or generative model. For explicit model queries like Nokia 6600, it scopes this section to the matching book title; original keyword results remain independent.

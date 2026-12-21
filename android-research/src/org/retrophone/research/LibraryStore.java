@@ -69,11 +69,14 @@ final class LibraryStore extends SQLiteOpenHelper {
     }
     void remove(String id){getWritableDatabase().delete("books","id=?",new String[]{id});}
     List<Hit> search(String q,String only){
-        SearchQuery plan=SearchQuery.build(q,only);
+        return readPlan(SearchQuery.build(q,only),40);
+    }
+    List<Hit> related(String q,String only){return readPlan(SearchQuery.related(q,only),10);}
+    private List<Hit> readPlan(SearchQuery plan,int limit){
         if(plan==null)return Collections.emptyList();
         List<Hit> hits=new ArrayList<>();Set<String> seen=new HashSet<>();
         try(Cursor c=getReadableDatabase().rawQuery(plan.sql,plan.args)){
-            while(c.moveToNext()&&hits.size()<40){
+            while(c.moveToNext()&&hits.size()<limit){
                 Hit h=new Hit(c);if(SearchQuery.uniquePage(seen,h.bookId,h.type,h.number))hits.add(h);
             }
         }

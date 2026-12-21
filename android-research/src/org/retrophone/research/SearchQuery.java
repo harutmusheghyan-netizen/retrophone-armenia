@@ -15,6 +15,24 @@ final class SearchQuery {
         for(String t:terms)if(!words.contains(" "+t+" "))return false;
         return true;
     }
+    static SearchQuery related(String q,String only){
+        RelatedTerms.Plan p=RelatedTerms.forQuery(q);
+        if(p.keys.isEmpty())return null;
+        List<String> args=new ArrayList<>(p.keys);
+        String scores=String.join("+",Collections.nCopies(p.keys.size(),"(instr(p.folded,?)>0)"));
+        String where="";
+        if(only!=null){where=" WHERE p.book_id=?";args.add(only);}
+        if(!p.model.isEmpty()){
+            // Match the model in the book title, not random text on the same page.
+            where+=(where.isEmpty()?" WHERE ":" AND ")+"instr(lower(b.title),?)>0 AND "+
+                "instr(' '||replace(replace(replace(replace(lower(b.title),'-',' '),'.',' '),'_',' '),'/',' ')||' ',?)>0";
+            args.add(p.brand);args.add(" "+p.model+" ");
+        }
+        return new SearchQuery("SELECT title,source,type,label,body,method,number,book_id FROM ("+
+            "SELECT b.title,b.source,p.type,p.label,p.body,p.method,p.number,p.book_id,p.id,"+
+            scores+" AS concept_hits FROM passages p JOIN books b ON b.id=p.book_id"+where+
+            ") WHERE concept_hits>0 ORDER BY concept_hits DESC,number,id LIMIT 120",args);
+    }
     static SearchQuery build(String q,String only){
         List<String> terms=ReaderCore.terms(q,15);
         if(terms.isEmpty())return null;
