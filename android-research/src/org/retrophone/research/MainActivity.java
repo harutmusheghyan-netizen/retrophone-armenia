@@ -304,6 +304,9 @@ public final class MainActivity extends Activity {
         Button armenian=button("Армянские книги и рукописи · Հայերեն",false);
         armenian.setOnClickListener(v->showArmenian(q));
         list.addView(armenian);
+        Button archive=button("Internet Archive · открытые книги",false);
+        archive.setOnClickListener(v->showInternetArchive(q));
+        list.addView(archive);
         if(q.trim().isEmpty()){
             list.addView(label("Для поиска по одному источнику сначала введите запрос на главном экране.",15,MUTED));
             return;
@@ -346,6 +349,104 @@ public final class MainActivity extends Activity {
                 });
             }catch(Exception e){
                 ui(()->{if(gen==viewGeneration)message(mode.source+" не ответил. Попробуйте другой источник или браузер.");});
+            }
+        });
+    }
+    private void showInternetArchive(String initial){
+        ++viewGeneration;cancelWeb();list.removeAllViews();message("Открытые книги Internet Archive");
+        EditText field=gallicaField(list,"Название книги",initial,180);
+        list.addView(label("Internet Archive получает название только после нажатия «Найти». Доступ к файлу проверяется отдельно.",14,MUTED));
+        Button find=button("Найти по названию",true);list.addView(find);
+        find.setOnClickListener(v->{
+            String q=field.getText().toString().trim();
+            if(ReaderCore.terms(q,1).isEmpty()){field.setError("Введите название книги");return;}
+            archiveResults(q);
+        });
+        Button demo=button("Пример: Алиса в Стране чудес (PDF)",false);list.addView(demo);
+        demo.setOnClickListener(v->archiveDetail(new InternetArchiveBooks.Item(InternetArchiveBooks.DEMO,"Alice’s Adventures In Wonderland","Lewis Carroll"),initial));
+    }
+    private void archiveResults(String q){
+        InputMethodManager im=(InputMethodManager)getSystemService(INPUT_METHOD_SERVICE);
+        if(im!=null)im.hideSoftInputFromWindow(query.getWindowToken(),0);
+        int gen=++viewGeneration;cancelWeb();list.removeAllViews();message("Ищу издания в Internet Archive…");
+        Button back=button("Изменить название",false);list.addView(back);
+        back.setOnClickListener(v->showInternetArchive(q));
+        webJob=network.submit(()->{
+            try{
+                List<InternetArchiveBooks.Item> books=InternetArchiveBooks.search(q);
+                ui(()->{
+                    if(gen!=viewGeneration)return;
+                    message(books.isEmpty()?"Карточки не найдены. Попробуйте название на языке издания.":"Карточек Internet Archive: "+books.size());
+                    for(InternetArchiveBooks.Item book:books){
+                        LinearLayout card=sourceCard();
+                        card.addView(label(book.title,16,TEXT));
+                        if(!book.author.isEmpty())card.addView(label(book.author,14,MUTED));
+                        Button view=button("Проверить открытые файлы",true);card.addView(view);
+                        view.setOnClickListener(v->archiveDetail(book,q));appendSourceCard(card);
+                    }
+                });
+            }catch(Exception e){ui(()->{if(gen==viewGeneration)message("Каталог Internet Archive недоступен. Это не значит, что книги нет.");});}
+        });
+    }
+    private void archiveDetail(InternetArchiveBooks.Item book,String q){
+        int gen=++viewGeneration;cancelWeb();list.removeAllViews();message("Проверяю лицензию и файлы издания…");
+        list.addView(label(book.title,16,TEXT));
+        browserButton(list,"Открыть карточку в Internet Archive",book.url());
+        Button back=button("Назад к поиску",false);list.addView(back);back.setOnClickListener(v->showInternetArchive(q));
+        webJob=network.submit(()->{
+            try{
+                List<InternetArchiveBooks.Resource> options=InternetArchiveBooks.options(book);
+                ui(()->{
+                    if(gen!=viewGeneration)return;
+                    if(options.isEmpty()){message("Открытый PDF или EPUB до 25 МБ не подтверждён. Доступна карточка издания.");return;}
+                    message("Доступен открытый файл. Загрузка начнётся только после нажатия.");
+                    for(InternetArchiveBooks.Resource file:options){
+                        Button save=button("Скачать "+file.kind+" в библиотеку · "+String.format(Locale.ROOT,"%.1f МБ",file.bytes/1_000_000.0),true);
+                        list.addView(save);
+                        save.setOnClickListener(v->{
+                            if(busy){message("Сейчас добавляется другая книга.");return;}
+                            if("PDF".equals(file.kind)){
+                                String[] modes={"PDF с текстом", "Скан · հայերեն", "Скан · русский", "Скан · English"};
+                                String[] lang={"","hye","rus","eng"};
+                                new AlertDialog.Builder(this).setTitle("Как прочитать PDF?")
+                                    .setItems(modes,(d,n)->saveInternetArchive(book,file,lang[n],save))
+                                    .setNegativeButton("Отмена",null).show();
+                            }else saveInternetArchive(book,file,"",save);
+                        });
+                    }
+                });
+            }catch(Exception e){ui(()->{if(gen==viewGeneration)message("Права и наличие файла проверить не удалось. Откройте карточку в браузере.");});}
+        });
+    }
+    private void saveInternetArchive(InternetArchiveBooks.Item item,InternetArchiveBooks.Resource file,String ocr,Button save){
+        if(busy)return;
+        final int gen=viewGeneration;
+        save.setEnabled(false);cancelImport.set(false);cancel.setEnabled(true);cancel.setVisibility(View.VISIBLE);
+        setBusy(true,"Проверяю файл и загружаю из Internet Archive…");
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        worker.execute(()->{
+            File tmp=null;
+            try{
+                tmp=File.createTempFile("archive-book-", ".tmp",getCacheDir());
+                InternetArchiveBooks.download(item,file,tmp,cancelImport::get);
+                ReaderCore.checkCancelled(cancelImport::get);
+                ReaderCore.Book parsed="PDF".equals(file.kind)?
+                    PdfBook.read(this,tmp,item.title,ocr,(p,total)->ui(()->{if(!cancelImport.get())state.setText("Читаю PDF · страница "+p+" из "+total);}),cancelImport::get):
+                    ReaderCore.epub(tmp,item.title);
+                ReaderCore.Book local=new ReaderCore.Book(item.title,parsed.format,item.url(),parsed.pieces,parsed.totalPages);
+                int coverage=locations(local).size();
+                String id=ReaderCore.digest(tmp);
+                boolean added=db.add(id,local,cancelImport::get);
+                ui(()->{
+                    setBusy(false,added?"Книга сохранена для поиска без интернета."+(local.totalPages>0?" Страниц с текстом: "+coverage+" из "+local.totalPages+".":""):"Этот файл уже есть в библиотеке.");
+                    if(gen==viewGeneration)addBookSearchButton(id,local.title);
+                });
+            }catch(Exception e){
+                String error=e instanceof IOException?ReaderCore.clip(e.getMessage(),200):"Не удалось прочитать файл.";
+                ui(()->setBusy(false,error));
+            }finally{
+                if(tmp!=null)tmp.delete();
+                ui(()->{if(gen==viewGeneration)save.setEnabled(true);getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);});
             }
         });
     }

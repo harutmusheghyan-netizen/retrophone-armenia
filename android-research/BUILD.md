@@ -1,4 +1,4 @@
-# RetroPhone Research for Android · 0.1.8 Preview
+# RetroPhone Research for Android · 0.1.9 Preview
 Standalone native app. INTERNET permission for user-selected sources, no storage-wide permission, no live MCP integration.
 Minimum SDK 29, target SDK 35. The APK includes ARM64 and ARMv7, plus offline English, Russian and Armenian Tesseract models. New PDF scan OCR is local; original DjVu is not decoded by the app. A desktop JSON export preserves the original page and OCR flag. Local OCR does not resume after process death; the computer engine remains the option for that workflow.
 
@@ -83,3 +83,24 @@ After indexing, **Искать в этой книге** scopes search to the sel
 book. The two-page demo contains no embedded text. The Android build,
 intake validation and host-side OCR + scoped SQLite search were tested;
 the Android share sheet and JNI OCR path still need a device test.
+
+### 0.1.9: Internet Archive downloads
+
+**В интернете → Internet Archive · открытые книги** searches only on
+user request via the public catalog. Catalog results initially show a
+button to check a single edition. A download requires each license URL
+to identify a recognized Creative Commons Public Domain/CC0/CC BY/CC
+BY-SA license, no reported access restrictions, and an eligible PDF or
+EPUB no larger than 25 MB. A missing or conflicting license, private
+file or restricted collection leaves the browser card available but
+never offers a download. Archive rights declarations are not a universal
+assessment of copyright in every country.
+
+The user explicitly starts a single download; the app rechecks the
+metadata, follows only HTTPS redirects to verified Internet Archive
+hosts and the same item/file, checks length and format, then imports
+into private app storage with the item URL. It does not use sign-in,
+loans, DRM, download pages, cached credentials, or a back door for files
+that are not publicly offered. The user can then search within that
+specific edition offline. File size, page count and OCR limits remain
+unchanged.
