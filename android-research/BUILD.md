@@ -1,4 +1,4 @@
-# RetroPhone Research for Android · 0.1.14 Preview
+# RetroPhone Research for Android · 0.1.15 Preview
 Standalone native app. INTERNET permission for user-selected sources, no storage-wide permission, no live MCP integration.
 Minimum SDK 29, target SDK 35. The APK includes ARM64 and ARMv7, plus offline English, Russian and Armenian Tesseract models. New PDF scan OCR is local; original DjVu is not decoded by the app. A desktop JSON export preserves the original page and OCR flag. Local OCR does not resume after process death; the computer engine remains the option for that workflow.
 
@@ -211,3 +211,7 @@ table and an index without replacing the existing book or passage data.
 Host tests run the production backup/restore code against SQLite via
 test-only Android API adapters; actual Android SAF and a two-device
 restore still need testing.
+
+### 0.1.15: visible transfer controls
+
+The transfer dialog uses a custom view with explicit export and restore buttons. Android's platform AlertDialog can hide a list when a message is configured, so the explanation and buttons now share one custom view. The archive format and database schema are unchanged.

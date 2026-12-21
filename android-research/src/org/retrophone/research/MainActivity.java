@@ -1112,10 +1112,17 @@ public final class MainActivity extends Activity {
     }
     private void backupOptions(){
         if(busy)return;
-        new AlertDialog.Builder(this).setTitle("Перенос библиотеки")
-            .setMessage("Архив содержит индексированный текст, страницы, ссылки и закладки. Исходные файлы и незаконченный OCR не включены. Архив не зашифрован: храните его в личном месте.")
-            .setItems(new String[]{"Сохранить резервную копию","Восстановить книги и закладки"},(d,n)->chooseTransfer(n==0))
-            .setNegativeButton("Закрыть",null).show();
+        LinearLayout choices=column();
+        choices.setPadding(px(20),px(8),px(20),px(4));
+        choices.addView(label("Архив содержит индексированный текст, страницы, ссылки и закладки. Исходные файлы и незаконченный OCR не включены. Архив не зашифрован: храните его в личном месте.",14,MUTED));
+        Button export=button("Сохранить резервную копию",true);
+        Button restore=button("Восстановить книги и закладки",false);
+        choices.addView(export);choices.addView(restore);
+        AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Перенос библиотеки")
+            .setView(choices).setNegativeButton("Закрыть",null).create();
+        export.setOnClickListener(v->{dialog.dismiss();chooseTransfer(true);});
+        restore.setOnClickListener(v->{dialog.dismiss();chooseTransfer(false);});
+        dialog.show();
     }
     private void chooseTransfer(boolean export){
         Intent i=new Intent(export?Intent.ACTION_CREATE_DOCUMENT:Intent.ACTION_OPEN_DOCUMENT);
