@@ -31,9 +31,13 @@ public final class MainActivity extends Activity {
     private String cachedGutenbergText;
     private int viewGeneration;
     private LibraryStore db;private LinearLayout list;private EditText query;private TextView state,filter,searchState;private Button add,search,books;
+    private AlertDialog incomingPdfDialog;
+    private Intent initialPdfIntent;
+    private boolean initializing=true;
     private String only,pendingOcr="";private boolean busy=false;private Button cancel;private final AtomicBoolean cancelImport=new AtomicBoolean();
     @Override public void onCreate(Bundle stateBundle){
         super.onCreate(stateBundle);db=new LibraryStore(this);
+        if(stateBundle==null)initialPdfIntent=getIntent();
         LinearLayout root=column();root.setBackgroundColor(BG);
         root.setOnApplyWindowInsetsListener((v,insets)->{
             int l,t,r,b;
@@ -78,9 +82,44 @@ public final class MainActivity extends Activity {
         worker.execute(()->{
             try{
                 if(!getPreferences(MODE_PRIVATE).getBoolean("demoPrepared",false)){db.add(LibraryStore.SAMPLE_ID,LibraryStore.sample());getPreferences(MODE_PRIVATE).edit().putBoolean("demoPrepared",true).apply();}
-                ui(()->{setBusy(false,"Пример «Алиса» доступен. Можно искать или добавить файл.");if(viewGeneration==0)showIntro();});
-            }catch(Exception e){ui(()->setBusy(false,"Не удалось открыть библиотеку."));}
+                ui(()->{setBusy(false,"Пример «Алиса» доступен. Можно искать или добавить файл.");if(viewGeneration==0)showIntro();initializing=false;Intent incoming=initialPdfIntent;initialPdfIntent=null;offerPdf(incoming);});
+            }catch(Exception e){ui(()->{initializing=false;initialPdfIntent=null;setBusy(false,"Не удалось открыть библиотеку.");});}
         });
+    }
+    @Override protected void onNewIntent(Intent incoming){
+        super.onNewIntent(incoming);setIntent(incoming);
+        if(initializing){initialPdfIntent=incoming;return;}
+        offerPdf(incoming);
+    }
+    private void offerPdf(Intent incoming){
+        if(incoming==null||!PdfIntake.PDF_MIME.equalsIgnoreCase(incoming.getType()))return;
+        final String action=incoming.getAction();
+        final Uri uri;
+        try{
+            if(Intent.ACTION_VIEW.equals(action))uri=incoming.getData();
+            else if(Intent.ACTION_SEND.equals(action)){
+                Object extra=incoming.getParcelableExtra(Intent.EXTRA_STREAM);
+                if(extra instanceof Uri)uri=(Uri)extra;
+                else if(extra==null&&incoming.getClipData()!=null&&incoming.getClipData().getItemCount()==1)
+                    uri=incoming.getClipData().getItemAt(0).getUri();
+                else uri=null;
+            }else return;
+        }catch(RuntimeException invalid){
+            message("Не удалось получить PDF. Выберите его через «Добавить книгу».");return;
+        }
+        boolean one=incoming.getClipData()==null||incoming.getClipData().getItemCount()==1;
+        if(uri==null||!PdfIntake.eligible(action,incoming.getType(),uri.getScheme(),one)||uri.getAuthority()==null){
+            message("Передайте один PDF-файл, не ссылку. Скачайте его и выберите «Добавить книгу».");return;
+        }
+        if(busy){message("Сейчас добавляется другая книга. Когда закончится, снова откройте PDF.");return;}
+        if(incomingPdfDialog!=null)incomingPdfDialog.dismiss();
+        String[] modes={"PDF с готовым текстом","Скан · հայերեն","Скан · русский","Скан · English"};
+        String[] lang={"","hye","rus","eng"};
+        incomingPdfDialog=new AlertDialog.Builder(this).setTitle("Добавить PDF в библиотеку?")
+            .setItems(modes,(d,which)->importOne(uri,lang[which],true))
+            .setNegativeButton("Отмена",null).create();
+        incomingPdfDialog.setOnDismissListener(v->incomingPdfDialog=null);
+        incomingPdfDialog.show();
     }
     private int px(int d){return Math.round(d*getResources().getDisplayMetrics().density);}
     private LinearLayout column(){LinearLayout l=new LinearLayout(this);l.setOrientation(LinearLayout.VERTICAL);return l;}
@@ -112,15 +151,17 @@ public final class MainActivity extends Activity {
         }catch(Exception ignore){}
         return "";
     }
-    private void importOne(Uri uri,String ocr){
+    private void importOne(Uri uri,String ocr){importOne(uri,ocr,false);}
+    private void importOne(Uri uri,String ocr,boolean receivedPdf){
         if(busy)return;
+        final int importView=++viewGeneration;cancelWeb();message("");
         cancelImport.set(false);cancel.setEnabled(true);cancel.setVisibility(View.VISIBLE);
         list.removeAllViews();setBusy(true,ocr.isEmpty()?"Читаю книгу на телефоне…":"Распознаю PDF. Оставьте приложение открытым.");
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         worker.execute(()->{
             File f=null;
             try{
-                String filename=name(uri);String type=filename.substring(filename.lastIndexOf('.')+1).toLowerCase(Locale.ROOT);
+                String filename=name(uri);if(receivedPdf)filename=PdfIntake.title(filename);String type=filename.substring(filename.lastIndexOf('.')+1).toLowerCase(Locale.ROOT);
                 if(!Arrays.asList("pdf","epub","fb2","txt","json").contains(type))throw new IOException("Добавьте PDF с текстом, EPUB, FB2, TXT или JSON-экспорт. Для DjVu сначала сделайте экспорт на компьютере.");
                 f=File.createTempFile("book-", ".tmp", getCacheDir());
                 try(InputStream in=getContentResolver().openInputStream(uri);OutputStream out=new FileOutputStream(f)){
@@ -137,19 +178,38 @@ public final class MainActivity extends Activity {
                     case "txt":b=ReaderCore.txt(f,filename);break;
                     default:b=ReaderCore.exported(f);
                 }
-                final boolean inserted=db.add(ReaderCore.digest(f),b,cancelImport::get);
+                final String bookId=ReaderCore.digest(f);
+                final boolean inserted=db.add(bookId,b,cancelImport::get);
                 ui(()->{
-                    if(!inserted){setBusy(false,"Эта книга уже в библиотеке.");return;}
+                    if(!inserted){setBusy(false,"Эта книга уже в библиотеке.");if(importView==viewGeneration)addBookSearchButton(bookId,b.title);return;}
                     int textPages=locations(b).size();
-                    freshlyImported();
                     setBusy(false,"В библиотеке: "+b.title+(b.totalPages>0?" · текст доступен на "+textPages+" из "+b.totalPages+" страниц":""));
+                    if(importView!=viewGeneration)return;
+                    freshlyImported();
                     list.addView(label("Введите слово или фразу. Поиск откроет фрагмент книги.",16,TEXT));
+                    addBookSearchButton(bookId,b.title);
                 });
             }catch(Exception e){
-                String detail=e instanceof IOException?ReaderCore.clip(e.getMessage(),220):"Не удалось разобрать файл. Проверьте формат или выберите другой экземпляр.";
+                String detail=e instanceof SecurityException?"Приложение-источник не дало доступ к файлу. Скачайте PDF и выберите его через «Добавить книгу».":
+                    e instanceof IOException?ReaderCore.clip(e.getMessage(),220):"Не удалось разобрать файл. Проверьте формат или выберите другой экземпляр.";
                 ui(()->setBusy(false,detail));
             }finally{if(f!=null)f.delete();ui(()->getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON));}
         });
+    }
+    private void addBookSearchButton(String id,String title){
+        Button searchBook=button("Искать в этой книге",true);list.addView(searchBook);
+        searchBook.setOnClickListener(v->{
+            only=id;filter.setText("Книга: "+title);query.setText("");
+            message("Введите слово или фразу из этой книги.");
+            query.requestFocus();
+            InputMethodManager im=(InputMethodManager)getSystemService(INPUT_METHOD_SERVICE);
+            if(im!=null)im.showSoftInput(query,InputMethodManager.SHOW_IMPLICIT);
+        });
+    }
+    private void addDownloadedPdfButton(LinearLayout area){
+        Button imported=button("Добавить скачанный PDF в библиотеку",false);
+        imported.setOnClickListener(v->{if(busy)message("Дождитесь завершения текущего добавления.");else chooseMode();});
+        area.addView(imported);
     }
     private void freshlyImported(){
         if(only!=null){only=null;filter.setText("Все книги · офлайн");}
@@ -306,7 +366,8 @@ public final class MainActivity extends Activity {
         example.setOnClickListener(v->showArmenian("Ուրբաթագիրք"));list.addView(example);
         boolean run=!ReaderCore.terms(searchText,1).isEmpty();
         LinearLayout results=column();list.addView(results);
-        list.addView(label("Карточки ищутся на телефоне. Скан открывается на сайте библиотеки.",14,MUTED));
+        list.addView(label("Если библиотека даёт скачать PDF, его можно добавить для поиска по тексту.",14,MUTED));
+        addDownloadedPdfButton(list);
         browserButton(list,"Հայ գիրք · Национальная библиотека Армении",ArmenianArchive.HAYGIRK);
         browserButton(list,"Համահայկական թվային գրադարան · коллекция книг",ArmenianArchive.ARAR);
         browserButton(list,"DIGILIB · классическая армянская литература",ArmenianArchive.DIGILIB);
@@ -358,6 +419,7 @@ public final class MainActivity extends Activity {
         int gen=++viewGeneration;cancelWeb();list.removeAllViews();
         message(q.inText()?"Ищу по распознанному тексту Gallica…":"Ищу в каталоге Gallica…");
         Button edit=button("Изменить запрос Gallica",true);list.addView(edit);
+        addDownloadedPdfButton(list);
         edit.setOnClickListener(v->askGallica(q.title,q.author,q.phrase));
         Button cancel=button("Отменить поиск",false);list.addView(cancel);
         cancel.setOnClickListener(v->fetchInternet(q.title,null));

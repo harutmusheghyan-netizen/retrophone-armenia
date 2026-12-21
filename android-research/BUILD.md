@@ -1,4 +1,4 @@
-# RetroPhone Research for Android · 0.1.7 Preview
+# RetroPhone Research for Android · 0.1.8 Preview
 Standalone native app. INTERNET permission for user-selected sources, no storage-wide permission, no live MCP integration.
 Minimum SDK 29, target SDK 35. The APK includes ARM64 and ARMv7, plus offline English, Russian and Armenian Tesseract models. New PDF scan OCR is local; original DjVu is not decoded by the app. A desktop JSON export preserves the original page and OCR flag. Local OCR does not resume after process death; the computer engine remains the option for that workflow.
 
@@ -62,3 +62,24 @@ titles and shelfmarks are queried on device, and links open in the normal
 browser only on tap. Հայ գիրք, the Pan-Armenian Digital Library and DIGILIB
 are external user-controlled links, not scraped or integrated databases.
 The feature is a catalog, not full-text search within the manuscripts.
+
+### 0.1.8: add a downloaded or shared PDF and search it
+
+The app advertises Android VIEW and SEND for a single PDF, accepts only a
+content URI, and opens the import choice before reading its provider
+stream. It does not accept remote links, multiple files, raw device
+paths, or files passed as plain text. PDF detection checks the content
+header separately from the MIME type. The app relies on Android's
+temporary URI permission; if the sender didn't grant it, use the
+already-supported Android document picker. No new permissions,
+downloads, external OCR services or storage migrations are used.
+
+The Gallica and Armenian library screens also link to the ordinary
+document picker. A PDF with searchable text can be indexed as-is.
+For a scanned PDF, choose Armenian, Russian, or English OCR. Import
+is capped at 25 MB, and OCR attempts at most 200 image-only pages;
+the app reports text coverage instead of claiming every page worked.
+After indexing, **Искать в этой книге** scopes search to the selected
+book. The two-page demo contains no embedded text. The Android build,
+intake validation and host-side OCR + scoped SQLite search were tested;
+the Android share sheet and JNI OCR path still need a device test.

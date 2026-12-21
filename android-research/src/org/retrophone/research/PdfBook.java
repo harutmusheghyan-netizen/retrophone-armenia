@@ -15,8 +15,7 @@ final class PdfBook {
         ReaderCore.checkCancelled(cancelled);
         PDFBoxResourceLoader.init(ctx.getApplicationContext());
         try(InputStream in=new FileInputStream(file)){
-            byte[] magic=new byte[5];
-            if(in.read(magic)!=5||!Arrays.equals(magic,new byte[]{'%', 'P','D','F','-'}))throw new IOException("Это не PDF.");
+            if(!PdfIntake.header(in))throw new IOException("Это не PDF.");
         }
         MemoryUsageSetting memory=MemoryUsageSetting.setupMixed(8_000_000L,80_000_000L).setTempDir(ctx.getCacheDir());
         try(PDDocument doc=PDDocument.load(file,memory)){
