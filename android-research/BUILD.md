@@ -1,4 +1,4 @@
-# RetroPhone Research for Android · 0.1.6 Preview
+# RetroPhone Research for Android · 0.1.7 Preview
 Standalone native app. INTERNET permission for user-selected sources, no storage-wide permission, no live MCP integration.
 Minimum SDK 29, target SDK 35. The APK includes ARM64 and ARMv7, plus offline English, Russian and Armenian Tesseract models. New PDF scan OCR is local; original DjVu is not decoded by the app. A desktop JSON export preserves the original page and OCR flag. Local OCR does not resume after process death; the computer engine remains the option for that workflow.
 
@@ -48,3 +48,17 @@ The client initiates at most one request per seven seconds, does not
 auto-retry, and backs off on 429 including a numeric Retry-After. The
 provider also has its own per-IP limits. No API key or change to database
 schema, production, or app package/signing is required.
+
+### 0.1.7: Armenian books and manuscript catalogs
+
+Set ARMENIAN_MANUSCRIPTS_CSV to the UTF-8 semicolon-delimited snapshot
+published by [Open Data Armenia](https://data.opendata.am/dataset/index-of-digitized-armenian-manuscripts/resource/43d49bf2-497b-4835-9472-905fabacb324).
+The build bundles 1,362 unique catalog records as compact TSV and includes
+the attribution notice. The original dataset (Vidal-Gorène, Sargsyan,
+Van Elverdinghe) is [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/);
+the metadata license is separate from rights in each linked manuscript.
+No manuscript pages are bundled. This screen makes no search requests:
+titles and shelfmarks are queried on device, and links open in the normal
+browser only on tap. Հայ գիրք, the Pan-Armenian Digital Library and DIGILIB
+are external user-controlled links, not scraped or integrated databases.
+The feature is a catalog, not full-text search within the manuscripts.

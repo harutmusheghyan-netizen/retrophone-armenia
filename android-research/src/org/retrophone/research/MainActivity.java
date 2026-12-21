@@ -241,6 +241,9 @@ public final class MainActivity extends Activity {
         Button gallica=button("Книги и сканы · Gallica (BnF)",false);
         gallica.setOnClickListener(v->askGallica(q,"",""));
         list.addView(gallica);
+        Button armenian=button("Армянские книги и рукописи · Հայերեն",false);
+        armenian.setOnClickListener(v->showArmenian(q));
+        list.addView(armenian);
         if(q.trim().isEmpty()){
             list.addView(label("Для поиска по одному источнику сначала введите запрос на главном экране.",15,MUTED));
             return;
@@ -285,6 +288,51 @@ public final class MainActivity extends Activity {
                 ui(()->{if(gen==viewGeneration)message(mode.source+" не ответил. Попробуйте другой источник или браузер.");});
             }
         });
+    }
+    private void showArmenian(String searchText){
+        int gen=++viewGeneration;cancelWeb();list.removeAllViews();
+        message("Армянские книги и рукописи");
+        EditText field=gallicaField(list,"Название рукописи или шифр",searchText,200);
+        Button submit=button("Искать в офлайн-каталоге рукописей",true);
+        submit.setOnClickListener(v->{
+            String value=field.getText().toString().trim();
+            if(ReaderCore.terms(value,1).isEmpty()){field.setError("Введите название или шифр");return;}
+            InputMethodManager im=(InputMethodManager)getSystemService(INPUT_METHOD_SERVICE);
+            if(im!=null)im.hideSoftInputFromWindow(field.getWindowToken(),0);
+            showArmenian(value);
+        });
+        list.addView(submit);
+        Button example=button("Проверить на примере: Ուրբաթագիրք",false);
+        example.setOnClickListener(v->showArmenian("Ուրբաթագիրք"));list.addView(example);
+        boolean run=!ReaderCore.terms(searchText,1).isEmpty();
+        LinearLayout results=column();list.addView(results);
+        list.addView(label("Карточки ищутся на телефоне. Скан открывается на сайте библиотеки.",14,MUTED));
+        browserButton(list,"Հայ գիրք · Национальная библиотека Армении",ArmenianArchive.HAYGIRK);
+        browserButton(list,"Համահայկական թվային գրադարան · коллекция книг",ArmenianArchive.ARAR);
+        browserButton(list,"DIGILIB · классическая армянская литература",ArmenianArchive.DIGILIB);
+        browserButton(list,"Источник каталога рукописей · авторы и лицензия",ArmenianArchive.CREDIT);
+        if(!run)return;
+        reader.execute(()->{
+            try(InputStream in=getAssets().open(ArmenianArchive.ASSET)){
+                List<ArmenianArchive.Card> cards=ArmenianArchive.search(in,searchText);
+                ui(()->{
+                    if(gen!=viewGeneration)return;
+                    message(cards.isEmpty()?"В офлайн-каталоге рукописей совпадений нет. Ниже можно открыть библиотеки.":"Карточки рукописей: "+cards.size()+(cards.size()==12?" (первые 12)":""));
+                    for(ArmenianArchive.Card c:cards){
+                        LinearLayout card=sourceCard();card.addView(label(c.title.isEmpty()?c.mark:c.title,16,TEXT));
+                        String details=c.mark+(c.location.isEmpty()?"":" · "+c.location)+(c.date.isEmpty()?"":" · "+c.date);
+                        card.addView(label(details,13,GOLD));
+                        if(!c.library.isEmpty())card.addView(label(c.library,13,MUTED));
+                        if(!c.url.isEmpty())browserButton(card,"Открыть карточку или скан в браузере",c.url);
+                        else card.addView(label("Проверьте шифр в каталоге библиотеки.",13,MUTED));
+                        results.addView(card);
+                    }
+                });
+            }catch(Exception e){ui(()->{if(gen==viewGeneration)message("Не удалось открыть офлайн-каталог.");});}
+        });
+    }
+    private void browserButton(LinearLayout group,String label,String url){
+        Button button=button(label,false);button.setOnClickListener(v->openPublicLink(url));group.addView(button);
     }
     private void askGallica(String title,String author,String phrase){
         LinearLayout form=column();form.setPadding(px(20),0,px(20),0);

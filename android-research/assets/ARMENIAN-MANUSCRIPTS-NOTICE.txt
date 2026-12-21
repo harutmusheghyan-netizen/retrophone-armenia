@@ -1,0 +1,11 @@
+Armenian manuscripts catalog metadata:
+Vidal-Gorène, Chahan; Sargsyan, Anush; Van Elverdinghe, Emmanuel (2022),
+Index of Digitized Armenian Manuscripts, version 2.0.0.
+https://doi.org/10.5281/zenodo.6894290
+License: Creative Commons Attribution 4.0 International.
+https://creativecommons.org/licenses/by/4.0/
+
+Source CSV mirror: https://data.opendata.am/dataset/index-of-digitized-armenian-manuscripts
+Changes: kept selected catalog fields, normalized text, removed duplicate rows
+and removed unusable, non-HTTPS or credentialed links from the Android snapshot.
+The license applies to catalog metadata, not necessarily the linked manuscripts.
