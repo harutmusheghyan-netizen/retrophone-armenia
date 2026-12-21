@@ -1,4 +1,4 @@
-# RetroPhone Research for Android · 0.1.11 Preview
+# RetroPhone Research for Android · 0.1.12 Preview
 Standalone native app. INTERNET permission for user-selected sources, no storage-wide permission, no live MCP integration.
 Minimum SDK 29, target SDK 35. The APK includes ARM64 and ARMv7, plus offline English, Russian and Armenian Tesseract models. New PDF scan OCR is local; original DjVu is not decoded by the app. A desktop JSON export preserves the original page and OCR flag. Local OCR does not resume after process death; the computer engine remains the option for that workflow.
 
@@ -153,3 +153,18 @@ Search-card provenance is the Library of Congress item; where the
 file is a Commons mirror, the UI labels it and links to its rights
 page. Early Armenian print uses the existing resumable OCR, and output
 quality is not guaranteed on these originals.
+
+### 0.1.12: one search across six catalogs
+
+**В интернете → Найти книгу в шести источниках** runs one title/shelfmark
+query against Wikisource, Gallica and Internet Archive, plus local
+Gutenberg, Library of Congress starter and Armenian manuscript indexes.
+The user sees which remote services receive the query before pressing
+Search. All source sections load and report errors independently; a
+failure is not a zero-hit result. The screen shows up to three unique
+records per source. Two different edition IDs are not merged merely
+because their titles match. Catalog cards explicitly say whether an
+action opens a source, checks available files, or opens phrase search.
+No file is fetched as part of catalog search, and existing downloadable
+edition and access checks are unchanged. Separate phrase-search and
+individual-source screens remain available.

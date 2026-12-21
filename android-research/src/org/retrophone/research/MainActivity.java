@@ -25,6 +25,8 @@ public final class MainActivity extends Activity {
     private final ExecutorService reader=Executors.newSingleThreadExecutor();
     private final ExecutorService network=Executors.newSingleThreadExecutor();
     private final ExecutorService unified=Executors.newFixedThreadPool(2);
+    private final ExecutorService catalogs=Executors.newFixedThreadPool(4);
+    private final List<Future<?>> catalogJobs=new ArrayList<>();
     private Future<?> webJob,unifiedWiki,unifiedGutenberg;
     // Accessed only on the serial network worker. Never persisted or sent with a phrase.
     private int cachedGutenbergId;
@@ -347,6 +349,8 @@ public final class MainActivity extends Activity {
         });
     }
     private void cancelWeb(){
+        for(Future<?> task:catalogJobs)task.cancel(true);
+        catalogJobs.clear();
         if(webJob!=null)webJob.cancel(true);
         if(unifiedWiki!=null)unifiedWiki.cancel(true);
         if(unifiedGutenberg!=null)unifiedGutenberg.cancel(true);
@@ -377,6 +381,9 @@ public final class MainActivity extends Activity {
         Button automatic=button("Книга + фраза · искать сразу в двух библиотеках",mode==null);
         automatic.setOnClickListener(v->askUnified(q,""));
         list.addView(automatic);
+        Button allBooks=button("Найти книгу в шести источниках",mode==null);
+        allBooks.setOnClickListener(v->askCatalogs(q));
+        list.addView(allBooks);
         Button gallica=button("Книги и сканы · Gallica (BnF)",false);
         gallica.setOnClickListener(v->askGallica(q,"",""));
         list.addView(gallica);
@@ -433,6 +440,95 @@ public final class MainActivity extends Activity {
                 ui(()->{if(gen==viewGeneration)message(mode.source+" не ответил. Попробуйте другой источник или браузер.");});
             }
         });
+    }
+    private void askCatalogs(String original){
+        LinearLayout form=column();form.setPadding(px(20),0,px(20),0);
+        EditText field=gallicaField(form,"Название книги или шифр",original,180);
+        form.addView(label("Запрос уйдёт в Викитеку, Gallica и Internet Archive. Gutenberg, подборка Библиотеки Конгресса и армянский каталог ищутся на телефоне. Книги не скачиваются автоматически.",13,MUTED));
+        AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Поиск книги по шести источникам").setView(form)
+            .setNegativeButton("Отмена",null).setPositiveButton("Искать",null).create();
+        dialog.setOnShowListener(v->dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(w->{
+            String title;
+            try{title=BookCatalogs.query(field.getText().toString());}
+            catch(IllegalArgumentException e){field.setError(e.getMessage());return;}
+            dialog.dismiss();runCatalogs(title);
+        }));
+        dialog.show();
+    }
+    private void runCatalogs(String title){
+        final int gen=++viewGeneration;
+        cancelWeb();list.removeAllViews();message("Ищу книгу в шести источниках…");
+        list.addView(label(title,16,GOLD));
+        Button edit=button("Изменить название",true);list.addView(edit);edit.setOnClickListener(v->askCatalogs(title));
+        Button close=button("Отменить поиск",false);list.addView(close);
+        close.setOnClickListener(v->{++viewGeneration;cancelWeb();list.removeAllViews();message("Поиск отменён.");});
+        BookCatalogs.Source[] sources=BookCatalogs.Source.values();
+        int[] status={0,0,0};
+        for(BookCatalogs.Source source:sources){
+            LinearLayout group=column();list.addView(group);
+            group.addView(label(source.label+" · ищу…",15,MUTED));
+            Future<?> task=catalogs.submit(()->{
+                BookCatalogs.Result report=BookCatalogs.get(source,title,name->getAssets().open(name));
+                ui(()->{
+                    if(gen!=viewGeneration||report.status==BookCatalogs.Status.CANCELLED)return;
+                    drawCatalog(group,report,title);
+                    status[0]++;status[1]+=report.hits.size();
+                    if(report.status==BookCatalogs.Status.UNAVAILABLE)status[2]++;
+                    if(status[0]<sources.length)message("Проверено источников: "+status[0]+" из "+sources.length+" · карточек: "+status[1]);
+                    else{
+                        message("Карточек показано: "+status[1]+(status[2]>0?" · источников недоступно: "+status[2]:""));
+                        close.setText("К выбору источников");close.setOnClickListener(v->fetchInternet(title,null));
+                    }
+                });
+            });
+            catalogJobs.add(task);
+        }
+    }
+    private void drawCatalog(LinearLayout group,BookCatalogs.Result r,String title){
+        group.removeAllViews();group.addView(label(r.source.label,16,GOLD));
+        if(r.status==BookCatalogs.Status.EMPTY){group.addView(label("Совпадений по названию нет.",14,MUTED));return;}
+        if(r.status==BookCatalogs.Status.UNAVAILABLE){group.addView(label("Источник не ответил. Другие каталоги проверены независимо.",14,MUTED));return;}
+        for(BookCatalogs.Hit h:r.hits){
+            LinearLayout card=sourceCard();card.addView(label(h.title,16,TEXT));card.addView(label(h.note,13,MUTED));
+            switch(r.source){
+                case GUTENBERG:
+                    Button g=button("Искать внутри издания",false);card.addView(g);
+                    g.setOnClickListener(v->{GutenbergBooks.Book b=(GutenbergBooks.Book)h.item;askPhrase(b.title,p->insideGutenberg(b,p,title));});
+                    break;
+                case WIKISOURCE:
+                    Button w=button("Искать внутри произведения",false);card.addView(w);
+                    w.setOnClickListener(v->askBookPhrase((WikisourceBooks.Work)h.item,title));
+                    break;
+                case ARCHIVE:
+                    Button a=button("Проверить открытые PDF и EPUB",false);card.addView(a);
+                    a.setOnClickListener(v->archiveDetail((InternetArchiveBooks.Item)h.item,title));
+                    break;
+                case GALLICA:
+                    Button bnf=button("Искать фразу в индексе Gallica",false);card.addView(bnf);
+                    bnf.setOnClickListener(v->askGallica(title,"",""));
+                    break;
+                case LOC:
+                    Button loc=button("Открыть издание в подборке",false);card.addView(loc);
+                    loc.setOnClickListener(v->showLoc(((LocBooks.Item)h.item).id));
+                    break;
+                case ARMENIAN:break;
+            }
+            if(h.url!=null&&!h.url.isEmpty())browserButton(card,"Открыть карточку источника",h.url);
+            group.addView(card);
+        }
+        if(r.more){
+            Button more=button("Больше результатов в этом источнике",false);group.addView(more);
+            more.setOnClickListener(v->{
+                switch(r.source){
+                    case GUTENBERG:fetchInternet(title,GlobalSearch.Mode.GUTENBERG);break;
+                    case WIKISOURCE:fetchInternet(title,GlobalSearch.Mode.BOOKS);break;
+                    case ARCHIVE:archiveResults(title);break;
+                    case GALLICA:askGallica(title,"","");break;
+                    case LOC:showLoc(title);break;
+                    case ARMENIAN:showArmenian(title);break;
+                }
+            });
+        }
     }
     private void showLoc(String initial){
         ++viewGeneration;cancelWeb();list.removeAllViews();message("Избранные армянские издания Библиотеки Конгресса");
@@ -980,5 +1076,5 @@ public final class MainActivity extends Activity {
             "Интернет не нужен. Для PDF-скана при добавлении выберите язык OCR. DjVu и результаты полного распознавания с компьютера добавляются через JSON. Кнопка «В интернете» ищет в открытых источниках. Для Gutenberg телефон загружает выбранный текст и ищет в нём на устройстве. Файлы до 25 МБ.")
             .setPositiveButton("Понятно",null).show();
     }
-    @Override protected void onDestroy(){cancelImport.set(true);cancelWeb();unified.shutdownNow();network.shutdownNow();reader.shutdown();worker.shutdown();super.onDestroy();}
+    @Override protected void onDestroy(){cancelImport.set(true);cancelWeb();unified.shutdownNow();catalogs.shutdownNow();network.shutdownNow();reader.shutdown();worker.shutdown();super.onDestroy();}
 }
